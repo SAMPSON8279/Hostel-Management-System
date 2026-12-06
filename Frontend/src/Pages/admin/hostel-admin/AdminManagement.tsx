@@ -74,6 +74,17 @@ const ROLE_COPY: Record<string, { label: string; access: string }> = {
   },
 };
 
+// The roles endpoint returns rows in database id order; the design lists them
+// most to least privileged. Sort for display rather than relying on id order.
+const ROLE_ORDER = ["user", "admin", "clean-admin", "mess-admin"];
+
+function byDesignOrder(a: { name: string }, b: { name: string }): number {
+  const ai = ROLE_ORDER.indexOf(a.name);
+  const bi = ROLE_ORDER.indexOf(b.name);
+  return (ai === -1 ? ROLE_ORDER.length : ai) -
+    (bi === -1 ? ROLE_ORDER.length : bi);
+}
+
 const BOOKING_BADGE: Record<BookingStatus, string> = {
   Pending: "bg-[#ffe9cc] text-[#8a4b00]",
   Approved: "bg-[#ddf3e4] text-[#14602b]",
@@ -528,7 +539,7 @@ export default function AdminManagement() {
               <tbody>
                 {loading && <EmptyRow colSpan={4}>Loading roles…</EmptyRow>}
                 {!loading &&
-                  roles.map((role) => {
+                  [...roles].sort(byDesignOrder).map((role) => {
                     const copy = ROLE_COPY[role.name] ?? {
                       label: role.name,
                       access: "—",
