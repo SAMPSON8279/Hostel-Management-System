@@ -23,11 +23,24 @@ interface UserProfile {
   level?: string;
 }
 
-interface RoomServiceItem {
+type MaintenanceStatus = "Open" | "In Progress" | "Resolved" | "Cancelled";
+
+interface MaintenanceItem {
   id: number;
-  roomId: number;
-  userId: string;
-  date: string;
+  reference: string;
+  title: string | null;
+  category: string;
+  description: string;
+  status: MaintenanceStatus;
+  roomLabel: string | null;
+  createdAt: string;
+}
+
+interface FeeSummaryResponse {
+  totalFee: number;
+  amountPaid: number;
+  balance: number;
+  percentPaid: number;
 }
 
 interface NotificationItem {
@@ -40,13 +53,6 @@ interface NotificationItem {
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
-
-const ROOM_FEE_BY_CAPACITY: Record<number, number> = {
-  1: 6500,
-  2: 5200,
-  3: 4800,
-  4: 4800,
-};
 
 function getInitialUserId(): string {
   try {
@@ -65,7 +71,10 @@ export function Dashboard() {
   const [studentId, setStudentId] = useState<string>(() => getInitialUserId());
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [rooms, setRooms] = useState<RoomItem[]>([]);
-  const [serviceRequests, setServiceRequests] = useState<RoomServiceItem[]>([]);
+  const [maintenanceRequests, setMaintenanceRequests] = useState<
+    MaintenanceItem[]
+  >([]);
+  const [feeSummary, setFeeSummary] = useState<FeeSummaryResponse | null>(null);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -109,10 +118,7 @@ export function Dashboard() {
       setError(null);
 
       try {
-        const [roomsRes, servicesRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/room`),
-          fetch(`${API_BASE_URL}/clean-admin/roomservice`),
-        ]);
+        const roomsRes = await fetch(`${API_BASE_URL}/room`);
 
         if (roomsRes.ok) {
           const roomData = await roomsRes.json();
@@ -121,25 +127,14 @@ export function Dashboard() {
           }
         }
 
-        if (servicesRes.ok) {
-          const serviceData = await servicesRes.json();
-          const list: RoomServiceItem[] = Array.isArray(
-            serviceData?.roomServices
-          )
-            ? serviceData.roomServices
-            : Array.isArray(serviceData)
-            ? serviceData
-            : [];
-          if (isMounted) {
-            setServiceRequests(list);
-          }
-        }
-
         if (studentId) {
-          const [userRes, notifRes] = await Promise.all([
-            fetch(`${API_BASE_URL}/api/get/user/${studentId}`),
-            fetch(`${API_BASE_URL}/notification/get/${studentId}`),
-          ]);
+          const [userRes, notifRes, maintenanceRes, feesRes] =
+            await Promise.all([
+              fetch(`${API_BASE_URL}/api/get/user/${studentId}`),
+              fetch(`${API_BASE_URL}/notification/get/${studentId}`),
+              fetch(`${API_BASE_URL}/maintenance/user/${studentId}`),
+              fetch(`${API_BASE_URL}/fees/user/${studentId}`),
+            ]);
 
           if (userRes.ok) {
             const userData = await userRes.json();
@@ -152,6 +147,26 @@ export function Dashboard() {
             const notifData = await notifRes.json();
             if (isMounted && Array.isArray(notifData?.userNotifications)) {
               setNotifications(notifData.userNotifications);
+            }
+          }
+
+          // The same feed the Maintenance Requests screen reads, so the two
+          // can never disagree about what this student has reported.
+          if (maintenanceRes.ok) {
+            const maintenanceData = await maintenanceRes.json();
+            if (isMounted) {
+              setMaintenanceRequests(
+                Array.isArray(maintenanceData) ? maintenanceData : []
+              );
+            }
+          }
+
+          // Authoritative bursary figures. These used to be guessed from the
+          // room's capacity, which disagreed with the Fee Payments screen.
+          if (feesRes.ok) {
+            const feesData = await feesRes.json();
+            if (isMounted && feesData && typeof feesData === "object") {
+              setFeeSummary(feesData as FeeSummaryResponse);
             }
           }
         }
@@ -206,69 +221,48 @@ export function Dashboard() {
     return null;
   }, [rooms, studentId]);
 
-  const feeSummary = useMemo(() => {
-    if (!allocation) {
-      return {
-        paidAmount: 0,
-        balanceAmount: 0,
-        paidPercentage: 0,
-      };
+  const feeDisplay = useMemo(() => {
+    if (!feeSummary) {
+      return { paidAmount: 0, balanceAmount: 0, paidPercentage: 0 };
     }
 
-    const totalFee = ROOM_FEE_BY_CAPACITY[allocation.capacity] ?? 4800;
-    const paidAmount = Math.round((totalFee * 2) / 3);
-    const balanceAmount = totalFee - paidAmount;
-    const paidPercentage =
-      totalFee > 0 ? Math.round((paidAmount / totalFee) * 100) : 0;
+    const totalFee = Number(feeSummary.totalFee) || 0;
+    const paidAmount = Number(feeSummary.amountPaid) || 0;
+    const balanceAmount = Number(feeSummary.balance) || 0;
+    const reported = Number(feeSummary.percentPaid);
+    const paidPercentage = Number.isFinite(reported)
+      ? reported
+      : totalFee > 0
+      ? Math.round((paidAmount / totalFee) * 100)
+      : 0;
 
-    return {
-      paidAmount,
-      balanceAmount,
-      paidPercentage,
-    };
-  }, [allocation]);
+    return { paidAmount, balanceAmount, paidPercentage };
+  }, [feeSummary]);
 
   const studentMaintenanceRequests = useMemo(() => {
     if (!studentId) return [];
 
-    return serviceRequests
-      .filter(
-        (req) =>
-          String(req.userId) === String(studentId) ||
-          (allocation && Number(req.roomId) === Number(allocation.roomId))
-      )
-      .slice(0, 5)
-      .map((req) => {
-        const reqDate = new Date(req.date);
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
+    // Already scoped to this student and newest-first by the API.
+    return maintenanceRequests.slice(0, 5).map((req) => ({
+      id: req.reference,
+      issue:
+        req.title ||
+        req.description ||
+        `${req.category} request${req.roomLabel ? ` (${req.roomLabel})` : ""}`,
+      status: req.status,
+    }));
+  }, [maintenanceRequests, studentId]);
 
-        let status: "In Progress" | "Resolved" | "Open" = "Open";
-        if (!Number.isNaN(reqDate.getTime())) {
-          if (reqDate < today) {
-            status = "Resolved";
-          } else if (reqDate.toDateString() === today.toDateString()) {
-            status = "In Progress";
-          }
-        }
-
-        return {
-          id: `SR-${String(req.id).padStart(4, "0")}`,
-          issue: `Room ${req.roomId} service (${req.date})`,
-          status,
-        };
-      });
-  }, [serviceRequests, studentId, allocation]);
-
-  const getStatusBadgeClasses = (
-    status: "In Progress" | "Resolved" | "Open"
-  ) => {
+  const getStatusBadgeClasses = (status: MaintenanceStatus) => {
     switch (status) {
       case "In Progress":
         return "bg-amber-100/80 text-amber-800";
       case "Resolved":
         return "bg-emerald-100/80 text-emerald-800";
+      case "Cancelled":
+        return "bg-slate-100 text-slate-600";
       case "Open":
+      default:
         return "bg-rose-100/80 text-rose-800";
     }
   };
@@ -370,13 +364,13 @@ export function Dashboard() {
             <div>
               <p className="text-xs text-slate-500">Paid</p>
               <p className="mt-0.5 text-2xl font-bold tracking-tight text-[#1b7a3d]">
-                GH₵{feeSummary.paidAmount.toLocaleString()}
+                GH₵{feeDisplay.paidAmount.toLocaleString()}
               </p>
             </div>
             <div>
               <p className="text-xs text-slate-500">Balance</p>
               <p className="mt-0.5 text-2xl font-bold tracking-tight text-[#a61d24]">
-                GH₵{feeSummary.balanceAmount.toLocaleString()}
+                GH₵{feeDisplay.balanceAmount.toLocaleString()}
               </p>
             </div>
           </div>
@@ -384,7 +378,7 @@ export function Dashboard() {
           <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
             <div
               className="h-full rounded-full bg-[#1b7a3d] transition-all"
-              style={{ width: `${feeSummary.paidPercentage}%` }}
+              style={{ width: `${feeDisplay.paidPercentage}%` }}
             />
           </div>
 
