@@ -1,13 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  BedDouble,
-  CheckCircle2,
-  AlertCircle,
-  DoorOpen,
-  Users,
-  ArrowLeft,
-} from "lucide-react";
+import { CheckCircle2, AlertCircle, Users, ArrowLeft } from "lucide-react";
 
 interface Inmate {
   id: number | string;
@@ -26,8 +19,47 @@ interface RoomItem {
   status?: "Available" | "Partially occupied" | "Occupied";
 }
 
+type BedStatus = "Available" | "Occupied" | "Reserved";
+
+interface BedItem {
+  id: number;
+  bedNumber: number;
+  status: BedStatus;
+  occupant: Inmate | null;
+  label: string;
+  selectable: boolean;
+}
+
+type BookingStatus = "Pending" | "Approved" | "Rejected" | "Cancelled";
+
+interface BookingItem {
+  reference: string;
+  bedLabel: string | null;
+  roomLabel: string | null;
+  bedNumber: number | null;
+  status: BookingStatus;
+  createdAt: string;
+}
+
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
+
+const BOOKING_BADGE: Record<BookingStatus, string> = {
+  Approved: "bg-emerald-100/80 text-emerald-800",
+  Pending: "bg-amber-100/80 text-amber-800",
+  Rejected: "bg-rose-100/80 text-rose-800",
+  Cancelled: "bg-slate-100 text-slate-600",
+};
+
+function formatBookingDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export default function BookBed() {
   const navigate = useNavigate();
@@ -35,7 +67,10 @@ export default function BookBed() {
   const preselectedRoomId = searchParams.get("roomId");
 
   const [rooms, setRooms] = useState<RoomItem[]>([]);
+  const [beds, setBeds] = useState<BedItem[]>([]);
+  const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [bedsLoading, setBedsLoading] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const [selectedBlock, setSelectedBlock] = useState<string>("ALL");
@@ -82,13 +117,7 @@ export default function BookBed() {
             ? room.availableBeds
             : Math.max(capacity - occupiedCount, 0);
 
-        return {
-          ...room,
-          inmates,
-          capacity,
-          occupiedCount,
-          availableBeds,
-        };
+        return { ...room, inmates, capacity, occupiedCount, availableBeds };
       });
 
       setRooms(normalized);
@@ -98,8 +127,8 @@ export default function BookBed() {
       } else if (normalized.length > 0) {
         const firstOpen =
           normalized.find((r) => (r.availableBeds ?? 0) > 0) || normalized[0];
-        setSelectedRoomId((currentRoomId) =>
-          currentRoomId || String(firstOpen.id)
+        setSelectedRoomId(
+          (currentRoomId) => currentRoomId || String(firstOpen.id)
         );
       }
     } catch (err) {
@@ -115,9 +144,30 @@ export default function BookBed() {
     }
   }, [preselectedRoomId]);
 
+  const fetchBookings = useCallback(async () => {
+    if (!studentId.trim()) {
+      setBookings([]);
+      return;
+    }
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/booking/user/${studentId.trim()}`
+      );
+      if (!res.ok) return;
+      const data = await res.json();
+      setBookings(Array.isArray(data) ? data : []);
+    } catch {
+      // The bookings table is secondary; a failure here must not block booking.
+    }
+  }, [studentId]);
+
   useEffect(() => {
     fetchRooms();
   }, [fetchRooms]);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
 
   const blockOptions = useMemo(() => {
     return Array.from(new Set(rooms.map((r) => r.block).filter(Boolean))).sort();
@@ -139,18 +189,42 @@ export default function BookBed() {
     );
   }, [rooms, selectedRoomId, availableRooms]);
 
-  // Reset chosen bed slot whenever selected room changes
+  // Bed state comes from the server, which knows about reservations. Deriving
+  // it from the occupants array (as this screen used to) cannot tell a
+  // reserved bed from a free one.
   useEffect(() => {
+    let isMounted = true;
     if (!activeRoom) {
+      setBeds([]);
       setSelectedBedNumber(null);
       return;
     }
-    const occupiedCount = activeRoom.inmates.length;
-    if (occupiedCount < activeRoom.capacity) {
-      setSelectedBedNumber(occupiedCount + 1);
-    } else {
-      setSelectedBedNumber(null);
+
+    async function loadBeds(roomId: string) {
+      try {
+        setBedsLoading(true);
+        const res = await fetch(`${API_BASE_URL}/room/beds/${roomId}`);
+        if (!res.ok) throw new Error("Failed to load beds");
+        const data = await res.json();
+        const list: BedItem[] = Array.isArray(data?.beds) ? data.beds : [];
+        if (!isMounted) return;
+        setBeds(list);
+        const firstFree = list.find((bed) => bed.selectable);
+        setSelectedBedNumber(firstFree ? firstFree.bedNumber : null);
+      } catch {
+        if (isMounted) {
+          setBeds([]);
+          setSelectedBedNumber(null);
+        }
+      } finally {
+        if (isMounted) setBedsLoading(false);
+      }
     }
+
+    loadBeds(String(activeRoom.id));
+    return () => {
+      isMounted = false;
+    };
   }, [activeRoom]);
 
   const handleConfirmBooking = async (e: React.FormEvent) => {
@@ -170,6 +244,15 @@ export default function BookBed() {
         type: "error",
         message:
           "Please enter your Student ID (for example, NNM22CS049) to book a bed.",
+      });
+      return;
+    }
+
+    if (!selectedBedNumber) {
+      setFeedback({
+        type: "error",
+        message:
+          "Please select a free bed. Occupied and reserved beds cannot be selected.",
       });
       return;
     }
@@ -204,10 +287,10 @@ export default function BookBed() {
 
       setFeedback({
         type: "success",
-        message: `Bed ${selectedBedNumber ?? ""} in Room ${activeRoom.block}-${activeRoom.id} has been booked for ${studentId.trim()} (${semester}, ${academicYear}).`,
+        message: `Bed ${selectedBedNumber} in Room ${activeRoom.block}-${activeRoom.id} has been booked for ${studentId.trim()} (${semester}, ${academicYear}).`,
       });
 
-      await fetchRooms();
+      await Promise.all([fetchRooms(), fetchBookings()]);
     } catch (err) {
       setFeedback({
         type: "error",
@@ -217,6 +300,22 @@ export default function BookBed() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const bedTileClasses = (bed: BedItem) => {
+    if (bed.status === "Occupied" || bed.status === "Reserved") {
+      return "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500";
+    }
+    if (selectedBedNumber === bed.bedNumber) {
+      return "border-2 border-[#122e56] bg-blue-50/60 text-slate-900";
+    }
+    return "border border-slate-200 bg-white text-slate-900 hover:border-slate-300";
+  };
+
+  const bedStateLabel = (bed: BedItem) => {
+    if (bed.status === "Occupied") return "Occupied";
+    if (bed.status === "Reserved") return "Reserved";
+    return selectedBedNumber === bed.bedNumber ? "Selected" : "Available";
   };
 
   return (
@@ -236,8 +335,7 @@ export default function BookBed() {
             Book a Bed
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Select an available room, choose an open bed slot, and confirm your
-            semester allocation.
+            Choose a room, pick a free bed and submit a booking request.
           </p>
         </div>
       </div>
@@ -275,20 +373,14 @@ export default function BookBed() {
           Loading available rooms...
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Left 2 Columns: Available Rooms & Bed Slot Selector */}
-          <div className="space-y-6 lg:col-span-2">
-            {/* Step 1: Choose an Available Room */}
+        <>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* 1. Choose a room */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-base font-semibold text-slate-900">
-                    1. Choose an Available Room
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Showing rooms with at least 1 free bed
-                  </p>
-                </div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  1. Choose a room
+                </h2>
 
                 <select
                   value={selectedBlock}
@@ -310,7 +402,7 @@ export default function BookBed() {
                   blocks&rdquo;.
                 </div>
               ) : (
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="mt-4 max-h-[420px] space-y-3 overflow-y-auto pr-1">
                   {availableRooms.map((room) => {
                     const isSelected =
                       activeRoom && String(activeRoom.id) === String(room.id);
@@ -323,28 +415,19 @@ export default function BookBed() {
                           setSelectedRoomId(String(room.id));
                           setFeedback(null);
                         }}
-                        className={`flex items-start justify-between rounded-xl p-4 text-left transition-all ${
+                        className={`block w-full rounded-xl p-4 text-left transition-all ${
                           isSelected
                             ? "border-2 border-[#122e56] bg-blue-50/30 shadow-sm"
                             : "border border-slate-200 bg-white hover:border-slate-300"
                         }`}
                       >
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900">
-                            Room {room.block}-{room.id}
-                          </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            Block {room.block} · {room.type}
-                          </p>
-                          <p className="mt-2 text-xs font-medium text-emerald-700">
-                            {room.availableBeds} of {room.capacity} bed(s) free
-                          </p>
-                        </div>
-                        <DoorOpen
-                          className={`h-4 w-4 ${
-                            isSelected ? "text-[#122e56]" : "text-slate-400"
-                          }`}
-                        />
+                        <p className="text-sm font-semibold text-slate-900">
+                          Room {room.block}-{room.id}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          Block {room.block} · {room.type} ·{" "}
+                          {room.availableBeds} bed(s) free
+                        </p>
                       </button>
                     );
                   })}
@@ -352,187 +435,133 @@ export default function BookBed() {
               )}
             </div>
 
-            {/* Step 2: Select a Bed Slot in Chosen Room */}
-            {activeRoom && (
-              <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 className="text-base font-semibold text-slate-900">
-                  2. Select Bed Slot in Room {activeRoom.block}-{activeRoom.id}
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Occupied beds show current roommates; click any open bed to
-                  select it.
-                </p>
-
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {Array.from({ length: activeRoom.capacity }).map(
-                    (_, index) => {
-                      const bedNum = index + 1;
-                      const occupant = activeRoom.inmates[index];
-                      const isOccupied = Boolean(occupant);
-                      const isChosen =
-                        !isOccupied && selectedBedNumber === bedNum;
-
-                      return (
-                        <button
-                          key={bedNum}
-                          type="button"
-                          disabled={isOccupied}
-                          onClick={() => setSelectedBedNumber(bedNum)}
-                          className={`flex items-center justify-between rounded-xl border p-3.5 text-left transition-all ${
-                            isOccupied
-                              ? "cursor-not-allowed border-slate-200 bg-slate-100/80 opacity-75"
-                              : isChosen
-                              ? "border-2 border-[#122e56] bg-blue-50/40"
-                              : "border-slate-200 bg-white hover:border-slate-300"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div
-                              className={`flex h-9 w-9 items-center justify-center rounded-lg ${
-                                isOccupied
-                                  ? "bg-slate-200 text-slate-500"
-                                  : isChosen
-                                  ? "bg-[#122e56] text-white"
-                                  : "bg-emerald-50 text-emerald-700"
-                              }`}
-                            >
-                              <BedDouble className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <p className="text-xs font-semibold text-slate-900">
-                                Bed {bedNum}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {isOccupied
-                                  ? `Occupied by ${occupant.username}`
-                                  : "Available"}
-                              </p>
-                            </div>
-                          </div>
-
-                          <span
-                            className={`rounded px-2 py-0.5 text-[11px] font-medium ${
-                              isOccupied
-                                ? "bg-slate-200 text-slate-600"
-                                : isChosen
-                                ? "bg-[#122e56] text-white"
-                                : "bg-emerald-50 text-emerald-700"
-                            }`}
-                          >
-                            {isOccupied
-                              ? "Taken"
-                              : isChosen
-                              ? "Selected"
-                              : "Open"}
-                          </span>
-                        </button>
-                      );
-                    }
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Booking Summary & Confirmation Form */}
-          <div className="lg:col-span-1">
+            {/* 2. Select a bed */}
             <form
               onSubmit={handleConfirmBooking}
               className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
             >
               <h2 className="text-base font-semibold text-slate-900">
-                Booking Summary
+                {activeRoom
+                  ? `2. Select a bed in Room ${activeRoom.block}-${activeRoom.id}`
+                  : "2. Select a bed"}
               </h2>
 
-              {activeRoom ? (
-                <div className="mt-4 space-y-3 border-b border-slate-100 pb-4 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Selected Room</span>
-                    <span className="font-semibold text-slate-900">
-                      Room {activeRoom.block}-{activeRoom.id}
-                    </span>
+              {!activeRoom ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  Select a room on the left to see its beds.
+                </p>
+              ) : bedsLoading ? (
+                <p className="mt-4 text-xs text-slate-500">Loading beds...</p>
+              ) : (
+                <>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    {beds.map((bed) => (
+                      <button
+                        key={bed.id}
+                        type="button"
+                        disabled={!bed.selectable}
+                        onClick={() => setSelectedBedNumber(bed.bedNumber)}
+                        title={
+                          bed.occupant
+                            ? `Occupied by ${bed.occupant.username}`
+                            : undefined
+                        }
+                        className={`rounded-xl px-3 py-4 text-center transition-all ${bedTileClasses(
+                          bed
+                        )}`}
+                      >
+                        <p className="text-sm font-semibold">
+                          Bed {bed.bedNumber}
+                        </p>
+                        <p className="mt-0.5 text-xs opacity-80">
+                          {bedStateLabel(bed)}
+                        </p>
+                      </button>
+                    ))}
                   </div>
-                  <div className="flex justify-between">
+
+                  <p className="mt-3 text-xs text-slate-500">
+                    {selectedBedNumber
+                      ? `Selected: Bed ${selectedBedNumber} · `
+                      : ""}
+                    Occupied and reserved beds cannot be selected.
+                  </p>
+                </>
+              )}
+
+              {activeRoom && (
+                <div className="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                  <div className="flex justify-between text-xs">
                     <span className="text-slate-500">Room Type</span>
                     <span className="font-medium text-slate-800">
                       {activeRoom.type}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Selected Bed</span>
-                    <span className="font-semibold text-[#122e56]">
-                      {selectedBedNumber ? `Bed ${selectedBedNumber}` : "—"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between text-xs">
                     <span className="text-slate-500">Hostel Fee</span>
                     <span className="font-semibold text-slate-900">
                       GH₵ 2,400.00
                     </span>
                   </div>
-                </div>
-              ) : (
-                <p className="mt-3 text-xs text-slate-500">
-                  Select a room on the left to review booking details.
-                </p>
-              )}
 
-              <div className="mt-4 space-y-3">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Student ID / USN
-                  </label>
-                  <input
-                    type="text"
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    placeholder="e.g. NNM22CS049"
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    Tip: Unassigned seeded IDs include NNM22CS049, NNM22CS091,
-                    NNM22CS030.
-                  </p>
-                </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700">
+                      Student ID / USN
+                    </label>
+                    <input
+                      type="text"
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                      placeholder="e.g. NNM22CS049"
+                      className="mt-1 h-9 w-full rounded-lg border border-slate-200 px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Tip: Unassigned seeded IDs include NNM22CS049,
+                      NNM22CS091, NNM22CS030.
+                    </p>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Academic Year
-                  </label>
-                  <select
-                    value={academicYear}
-                    onChange={(e) => setAcademicYear(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
-                  >
-                    <option value="2026/2027">2026/2027</option>
-                    <option value="2027/2028">2027/2028</option>
-                  </select>
-                </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">
+                        Academic Year
+                      </label>
+                      <select
+                        value={academicYear}
+                        onChange={(e) => setAcademicYear(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
+                      >
+                        <option value="2026/2027">2026/2027</option>
+                        <option value="2027/2028">2027/2028</option>
+                      </select>
+                    </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    Semester
-                  </label>
-                  <select
-                    value={semester}
-                    onChange={(e) => setSemester(e.target.value)}
-                    className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
-                  >
-                    <option value="First Semester">First Semester</option>
-                    <option value="Second Semester">Second Semester</option>
-                  </select>
-                </div>
-              </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700">
+                        Semester
+                      </label>
+                      <select
+                        value={semester}
+                        onChange={(e) => setSemester(e.target.value)}
+                        className="mt-1 h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#122e56] focus:outline-none"
+                      >
+                        <option value="First Semester">First Semester</option>
+                        <option value="Second Semester">Second Semester</option>
+                      </select>
+                    </div>
+                  </div>
 
-              {activeRoom && activeRoom.inmates.length > 0 && (
-                <div className="mt-4 rounded-lg bg-slate-50 p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-                    <Users className="h-3.5 w-3.5 text-slate-500" />
-                    Current Roommates ({activeRoom.inmates.length})
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    {activeRoom.inmates.map((m) => m.username).join(", ")}
-                  </p>
+                  {activeRoom.inmates.length > 0 && (
+                    <div className="rounded-lg bg-slate-50 p-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                        <Users className="h-3.5 w-3.5 text-slate-500" />
+                        Current Roommates ({activeRoom.inmates.length})
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {activeRoom.inmates.map((m) => m.username).join(", ")}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -541,15 +570,73 @@ export default function BookBed() {
                 disabled={
                   submitting ||
                   !activeRoom ||
+                  !selectedBedNumber ||
                   (activeRoom.availableBeds ?? 0) === 0
                 }
-                className="mt-5 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#122e56] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0d2240] disabled:cursor-not-allowed disabled:bg-slate-300"
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-lg bg-[#122e56] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0d2240] disabled:cursor-not-allowed disabled:bg-slate-300"
               >
-                {submitting ? "Confirming Booking..." : "Confirm Bed Booking"}
+                {submitting ? "Submitting..." : "Submit booking request"}
               </button>
             </form>
           </div>
-        </div>
+
+          {/* My bookings */}
+          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-slate-900">
+              My bookings
+            </h2>
+
+            {bookings.length === 0 ? (
+              <p className="mt-4 text-xs text-slate-500">
+                No booking requests yet for this student.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="pb-2.5 pr-4 font-medium">Reference</th>
+                      <th className="pb-2.5 pr-4 font-medium">Room and bed</th>
+                      <th className="pb-2.5 pr-4 font-medium">Date</th>
+                      <th className="pb-2.5 font-medium">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bookings.map((b) => (
+                      <tr
+                        key={b.reference}
+                        className="border-b border-slate-100 last:border-0"
+                      >
+                        <td className="py-3 pr-4 font-medium text-slate-800">
+                          {b.reference}
+                        </td>
+                        <td className="py-3 pr-4 text-slate-600">
+                          {b.bedLabel ||
+                            (b.roomLabel && b.bedNumber
+                              ? `${b.roomLabel}, Bed ${b.bedNumber}`
+                              : "—")}
+                        </td>
+                        <td className="py-3 pr-4 text-slate-600">
+                          {formatBookingDate(b.createdAt)}
+                        </td>
+                        <td className="py-3">
+                          <span
+                            className={`inline-flex shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold ${
+                              BOOKING_BADGE[b.status] ||
+                              "bg-slate-100 text-slate-600"
+                            }`}
+                          >
+                            {b.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
       )}
     </div>
   );
