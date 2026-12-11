@@ -1,6 +1,4 @@
-import H3 from "../Typography/H3";
 import List from "../Typography/List";
-import P from "../Typography/P";
 import {
   Card,
   CardHeader,
@@ -16,13 +14,15 @@ export default function MenuItem({menuItem}:{menuItem: Menu|undefined}) {
   return (
     <Card>
       <CardHeader className="bg-black text-white rounded-t-lg">
-        <CardTitle >
-          <H3>{menuItem?.time}</H3> 
-        </CardTitle>
-        <CardDescription><P className="text-white">{menuItem?.day}</P></CardDescription>
+        <CardTitle className="text-2xl">{menuItem?.time}</CardTitle>
+        <CardDescription className="leading-7 text-white">
+          {menuItem?.day}
+        </CardDescription>
       </CardHeader>
       <CardContent>
-        <p>{menuItem?<List listitems={menuItem.description.split(",")} />:""}</p>
+        {menuItem ? (
+          <List listitems={menuItem.description.split(",")} />
+        ) : null}
       </CardContent>
       <CardFooter className="bg-slate-100  rounded-b-lg p-2">
         <p>{menuItem?.mess_type}</p>

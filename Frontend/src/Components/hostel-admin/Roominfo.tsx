@@ -7,18 +7,17 @@ import {
   CardContent,
 } from "../ui/card";
 import P from "../Typography/P";
-import H3 from "../Typography/H3";
 import H4 from "../Typography/H4";
 
 export default function RoomInfo({ room }: { room: Room | null }) {
   return (
     <Card className="w-[25%] mx-auto mt-4">
       <CardHeader className="bg-black text-white text-center rounded-t-lg">
-        <CardTitle>
-          <H3>{room ? `Room number: ${room?.id}` : "Main Block"}</H3>
+        <CardTitle className="text-2xl">
+          {room ? `Room number: ${room?.id}` : "Main Block"}
         </CardTitle>
-        <CardDescription className="text-white">
-          <P>{room ? `Floor: ${Math.floor(room.id / 100 + 1)}` : ""}</P>
+        <CardDescription className="leading-7 text-white">
+          {room ? `Floor: ${Math.floor(room.id / 100 + 1)}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="p-4 grid place-content-center m-auto">

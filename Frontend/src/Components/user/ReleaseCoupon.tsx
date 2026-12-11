@@ -1,5 +1,4 @@
 import H2 from "../Typography/H2";
-import P from "../Typography/P";
 import MealsCalendar from "./Calendar";
 import {
   Card,
@@ -15,8 +14,10 @@ export default function ReleaseCoupon() {
     <div className="flex w-[80%] m-auto mt-10 border-2 p-4 rounded-lg">
       <Card className="ml-12">
         <CardHeader>
-          <CardTitle><H2>Release Coupon</H2></CardTitle>
-          <CardDescription><P>Releive coupons to save money</P></CardDescription>
+          <CardTitle className="pb-2 text-3xl">Release Coupon</CardTitle>
+          <CardDescription className="leading-7">
+            Releive coupons to save money
+          </CardDescription>
         </CardHeader>
         <CardContent className="flex">
           

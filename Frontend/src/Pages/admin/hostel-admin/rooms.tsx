@@ -35,8 +35,6 @@ import {
   CardTitle,
 } from "@/Components/ui/card";
 import RoomsLayout from "@/Components/hostel-admin/RoomsLayout";
-import H2 from "@/Components/Typography/H2";
-import P from "@/Components/Typography/P";
 import RoomsList from "@/Components/hostel-admin/RoomsList";
 import UpdateRooms from "@/Components/hostel-admin/UpdateRooms";
 
@@ -156,11 +154,11 @@ export default function Rooms() {
             <TabsContent value="Layout">
               <Card x-chunk="dashboard-06-chunk-0">
                 <CardHeader>
-                  <CardTitle>
-                    <H2>Rooms Layout</H2>
+                  <CardTitle className="pb-2 text-3xl">
+                    Rooms Layout
                   </CardTitle>
-                  <CardDescription>
-                    <P>This is the room arrangement for the main block</P>
+                  <CardDescription className="leading-7">
+                    This is the room arrangement for the main block
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

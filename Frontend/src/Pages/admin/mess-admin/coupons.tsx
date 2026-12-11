@@ -36,8 +36,6 @@ import {
   CardContent,
   CardFooter,
 } from "@/Components/ui/card";
-import H2 from "@/Components/Typography/H2";
-import H3 from "@/Components/Typography/H3";
 
 export default function CouponsList() {
   const [users_coupon, setUserscoupon] = useState<User_Coupon[]>([]);
@@ -226,8 +224,12 @@ export default function CouponsList() {
             <TabsContent value="Check Coupon">
               <Card x-chunk="dashboard-06-chunk-0">
                 <CardHeader>
-                  <CardTitle><H2>Scan the Qr code </H2></CardTitle>
-                  <CardDescription><H3>to check your meal ticket</H3></CardDescription>
+                  <CardTitle className="pb-2 text-3xl">
+                    Scan the Qr code{" "}
+                  </CardTitle>
+                  <CardDescription className="text-2xl font-semibold tracking-tight">
+                    to check your meal ticket
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="flex">
                   <div></div>

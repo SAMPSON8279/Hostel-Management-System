@@ -1,5 +1,4 @@
 import { useNavigate } from "react-router-dom";
-import H2 from "../Typography/H2";
 import H4 from "../Typography/H4";
 import {
   Card,
@@ -35,11 +34,9 @@ export default function MealsGreetingCard() {
     <div className="flex w-[70%] m-auto mt-4 gap-12">
       <Card>
         <CardHeader>
-          <CardTitle>
-            <H2>
-              Hungry, {user?user.username:"User"} 😋 <br />
-              Just scan the qr code
-            </H2>
+          <CardTitle className="pb-2 text-3xl">
+            Hungry, {user?user.username:"User"} 😋 <br />
+            Just scan the qr code
           </CardTitle>
           <CardDescription>Breakfast</CardDescription>
         </CardHeader>
