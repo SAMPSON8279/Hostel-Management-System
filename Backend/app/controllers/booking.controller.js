@@ -43,6 +43,11 @@ function loadFormattedBooking(id) {
 exports.getBedsForRoom = async (req, res) => {
   try {
     const roomId = Number(req.params.roomId || req.body.roomId);
+    // Without this, a non-numeric id reaches Prisma as NaN and throws, so a
+    // bad request from the client surfaces as a 500.
+    if (!Number.isInteger(roomId)) {
+      return res.status(400).json({ error: "A numeric room id is required" });
+    }
 
     const room = await prisma.room.findUnique({ where: { id: roomId } });
     if (!room) {
