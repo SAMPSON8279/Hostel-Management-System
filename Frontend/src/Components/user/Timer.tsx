@@ -60,7 +60,7 @@ function Timer({ initialTime, setProgress }: TimerProps) {
 
   return (
     <div>
-      <div className="text-4xl">
+      <div className="text-3xl tabular-nums">
         {`${time.hours.toString().padStart(2, "0")}:${time.minutes
           .toString()
           .padStart(2, "0")}:${time.seconds.toString().padStart(2, "0")}`}

@@ -26,7 +26,6 @@ import {
 } from "@/Components/ui/card";
 import { Progress } from "@/Components/ui/progress";
 import { Sheet, SheetContent, SheetTrigger } from "@/Components/ui/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/Components/ui/tabs";
 import { ChangeEvent, useState } from "react";
 import { BookLaundry } from "@/Components/user/BookLaundry";
 import Timer from "@/Components/user/Timer";
@@ -130,10 +129,10 @@ export function Services() {
         </header>
         <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8 lg:grid-cols-3 xl:grid-cols-3">
           <div className="grid auto-rows-max items-start gap-4 md:gap-8 lg:col-span-2">
-            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
-              <Card className="sm:col-span-2" x-chunk="dashboard-05-chunk-0">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Card x-chunk="dashboard-05-chunk-0">
                 <CardHeader className="pb-3">
-                  <CardTitle>Laundry 😒</CardTitle>
+                  <CardTitle>Laundry </CardTitle>
                   <CardDescription className="max-w-lg text-balance leading-relaxed">
                     Nice day to do laudry init? <br />
                   </CardDescription>
@@ -162,45 +161,34 @@ export function Services() {
                 </CardFooter>
               </Card>
             </div>
-            <Tabs defaultValue="Room Service">
-              <div className="flex items-center">
-                <TabsList>
-                  <TabsTrigger value="Room Service">Room Service</TabsTrigger>
-                </TabsList>
-                <div className="ml-auto flex items-center gap-2"></div>
-              </div>
-              <TabsContent value="Room Service">
-                <Card x-chunk="dashboard-05-chunk-3" className="w-[100%]">
-                  <CardHeader className="px-7">
-                    <CardTitle>Room service</CardTitle>
-                    <CardDescription>
-                      Get your room squeky clean by our professionals
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-20">
-                    <div className="grid ">
-                      <Label htmlFor="roomId">Room number</Label>
-                      <Input
-                        type="number"
-                        id="roomId"
-                        name="roomId"
-                        value={formData.roomId ? formData.roomId : ""}
-                        onChange={handleChange}
-                        required
-                        className="mt-[-3rem]"
-                      />
-                    </div>
-                    <div className="grid">
-                      {" "}
-                      
-                      <Label htmlFor="date">Pick a Date</Label>
-                      <br />
-                      <ServiceCalendar userId={userId} roomId={formData.roomId?formData.roomId:0}  />
-                    </div>
-                  </CardContent>
-                </Card>
-              </TabsContent>
-            </Tabs>
+            <Card className="w-full">
+              <CardHeader className="px-7">
+                <CardTitle>Room service</CardTitle>
+                <CardDescription>
+                  Get your room squeaky clean by our professionals
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="roomId">Room number</Label>
+                  <Input
+                    type="number"
+                    id="roomId"
+                    name="roomId"
+                    value={formData.roomId ? formData.roomId : ""}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="date">Pick a date</Label>
+                  <ServiceCalendar
+                    userId={userId}
+                    roomId={formData.roomId ? formData.roomId : 0}
+                  />
+                </div>
+              </CardContent>
+            </Card>
           </div>
           <div></div>
         </main>
@@ -225,8 +213,7 @@ import { useNavigate } from "react-router-dom";
 import { getUserInfo } from "@/getUserInfo";
 
 function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
-  const [date, setDate] = React.useState<Date | undefined>(
-     new Date(2024, 3, 20))
+  const [date, setDate] = React.useState<Date | undefined>(new Date())
     
   
   const roomService = async () => {
@@ -256,7 +243,7 @@ function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
         });
         throw new Error(`${await response.text()}`);
       }
-      toast.success("Room service Booked", {
+      toast.success("Room service requested", {
         action: {
           label: "Close",
           onClick: () => console.log("Done"),
@@ -283,7 +270,7 @@ function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
             id="date"
             variant={"outline"}
             className={cn(
-              "w-[300px] justify-start text-left font-normal",
+              "w-full justify-start text-left font-normal",
               !date && "text-muted-foreground"
             )}
           >
@@ -299,7 +286,8 @@ function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
           <Calendar
             initialFocus
             
-            defaultMonth={new Date("2024-04-20")}
+            defaultMonth={date}
+            disabled={{ before: new Date() }}
             selected={date}
             onSelect={setDate}
             numberOfMonths={1}
@@ -307,7 +295,7 @@ function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
         </PopoverContent>
       </Popover>
       <Button onClick={roomService} className="mt-4" variant="default">
-        Call room service
+        Request room service
       </Button>
       <Toaster />
     </div>
