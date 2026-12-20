@@ -74,6 +74,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     navigate("/auth/signin");
   };
 
+    // Sign-in and sign-up are public pages: no navigation rail and no footer.
+  if (pathname.startsWith("/auth")) {
+    return <>{children}</>;
+  }
+  
   if (!isPortalRoute) {
     return (
       <>
