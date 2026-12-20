@@ -4,6 +4,8 @@ import { Label } from "@/Components/ui/label";
 import { FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
+import { AuthShell } from "@/Components/AuthShell";
+import { homePathFor } from "@/lib/landing";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -50,7 +52,7 @@ function Login() {
 
       localStorage.setItem("user", JSON.stringify(data));
       toast.success("Login was successful");
-      navigate("/user/dashboard");
+      navigate(homePathFor(data.roles));
     } catch (error: unknown) {
       const msg =
         error instanceof Error
@@ -67,70 +69,64 @@ function Login() {
 
   return (
     <>
-      <div className="w-full h-full lg:grid lg:grid-cols-1">
-        <div className="flex items-center justify-center py-12">
-          <form
-            onSubmit={handleLogin}
-            className="mx-auto grid w-[400px] gap-6 border-2 px-10 py-10"
+      <AuthShell
+        title="Login"
+        description="Enter your username and password to continue."
+        footer={
+          <>
+            Don&apos;t have an account?{" "}
+            <Link
+              to="/auth/signup"
+              className="font-semibold text-[#17365d] underline"
+            >
+              Sign up
+            </Link>
+          </>
+        }
+      >
+        <form onSubmit={handleLogin} className="grid gap-4">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          <div className="grid gap-2">
+            <Label htmlFor="username">Username</Label>
+            <Input
+              type="text"
+              id="username"
+              name="username"
+              autoComplete="username"
+              value={formData.username}
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              type="password"
+              id="password"
+              name="password"
+              autoComplete="current-password"
+              value={formData.password}
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <Button
+            className="w-full bg-[#17365d] hover:bg-[#122c4b]"
+            type="submit"
+            disabled={submitting}
           >
-            <div className="grid gap-2 text-center">
-              <h1 className="text-3xl font-bold">Login</h1>
-              <p className="text-balance text-muted-foreground">
-                Enter your username and password to sign in
-              </p>
-            </div>
-
-            {errorMessage && (
-              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {errorMessage}
-              </div>
-            )}
-
-            <div className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="username">Username</Label>
-                <Input
-                  type="text"
-                  id="username"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                  <Link
-                    to="/forgot-password"
-                    className="ml-auto inline-block text-sm underline"
-                  >
-                    Forgot your password?
-                  </Link>
-                </div>
-                <Input
-                  type="password"
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-              <Button className="w-full" type="submit" disabled={submitting}>
-                {submitting ? "Signing in..." : "Login"}
-              </Button>
-            </div>
-
-            <div className="mt-2 text-center text-sm">
-              Don&apos;t have an account?{" "}
-              <Link to="/auth/signup" className="underline">
-                Sign up
-              </Link>
-            </div>
-          </form>
-        </div>
-      </div>
+            {submitting ? "Signing in..." : "Login"}
+          </Button>
+        </form>
+      </AuthShell>
       <Toaster position="top-center" />
     </>
   );

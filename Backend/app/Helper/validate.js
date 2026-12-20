@@ -5,8 +5,9 @@
  * carried are enforced here and called from the controllers before a write.
  */
 
-// "NNMYYBBnnn", e.g. NNM22CS001.
-const USER_ID_PATTERN = /^NNM\d{2}[A-Z]{2}\d{3}$/;
+// A student ID is 8 digits (University of Ghana, e.g. 22300655) or the older
+// "NNMYYBBnnn" shape that the seed data uses, e.g. NNM22CS001.
+const USER_ID_PATTERN = /^(?:\d{8}|NNM\d{2}[A-Z]{2}\d{3})$/;
 
 // Deliberately loose: the same shape Sequelize's isEmail accepted in practice.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
