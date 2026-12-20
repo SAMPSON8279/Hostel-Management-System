@@ -7,6 +7,7 @@ const bcrypt = require("bcryptjs");
 
 // Default role id 1 == "user" (see PopulateDB/roles.js).
 const DEFAULT_ROLE_ID = 1;
+const MIN_PASSWORD_LENGTH = 8;
 
 exports.signup = async (req, res) => {
   if (!req.body || Object.keys(req.body).length === 0) {
@@ -18,7 +19,9 @@ exports.signup = async (req, res) => {
 
     // user.model.js enforced this with a Sequelize validator; Prisma has none.
     if (!isValidUserId(id)) {
-      return res.status(400).send({ message: "Incorrect order of usn" });
+      return res.status(400).send({
+        message: "Enter a valid student ID: 8 digits, for example 22300655.",
+      });
     }
     if (req.body.email && !isValidEmail(req.body.email)) {
       return res.status(400).send({ message: "Validation isEmail on email failed" });
@@ -26,19 +29,15 @@ exports.signup = async (req, res) => {
     if (!req.body.password) {
       return res.status(400).send({ message: "Password is required" });
     }
-
-    // Resolve role names to ids before the insert so the user and their roles
-    // land in one statement.
-    let roleIds = [DEFAULT_ROLE_ID];
-    if (Array.isArray(req.body.roles) && req.body.roles.length > 0) {
-      const roles = await prisma.role.findMany({
-        where: { name: { in: req.body.roles } },
-        select: { id: true },
+    if (String(req.body.password).length < MIN_PASSWORD_LENGTH) {
+      return res.status(400).send({
+        message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`,
       });
-      if (roles.length > 0) {
-        roleIds = roles.map((role) => role.id);
-      }
     }
+
+    // Public sign-up always creates a student. Staff roles are granted only by
+    // an administrator (Admin Management > Manage), never by the request body.
+    const roleIds = [DEFAULT_ROLE_ID];
 
     await prisma.user.create({
       data: {
