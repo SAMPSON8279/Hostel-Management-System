@@ -55,9 +55,35 @@ exports.getAllRooms = async (req, res) => {
   }
 };
 
+// The most beds a single room can be given from the Add Room screen.
+const MAX_ROOM_CAPACITY = 8;
+
 exports.createRoom = async (req, res) => {
   try {
-    const { id, block, type, capacity } = req.body;
+    const { id, block, type, capacity } = req.body || {};
+
+    const roomId = Number(id);
+    if (!Number.isInteger(roomId) || roomId <= 0) {
+      return res
+        .status(400)
+        .json({ error: "Room number must be a positive whole number" });
+    }
+
+    const blockName = typeof block === "string" ? block.trim().toUpperCase() : "";
+    if (!blockName) {
+      return res.status(400).json({ error: "Block is required" });
+    }
+
+    const bedCount = Number(capacity);
+    if (
+      !Number.isInteger(bedCount) ||
+      bedCount < 1 ||
+      bedCount > MAX_ROOM_CAPACITY
+    ) {
+      return res.status(400).json({
+        error: `Capacity must be a whole number from 1 to ${MAX_ROOM_CAPACITY}`,
+      });
+    }
 
     const prismaType = roomTypeToPrisma(type);
     if (!prismaType) {
@@ -67,20 +93,34 @@ exports.createRoom = async (req, res) => {
     }
 
     const existingRoom = await prisma.room.findUnique({
-      where: { id: Number(id) },
+      where: { id: roomId },
       select: { id: true },
     });
     if (existingRoom) {
       return res.status(400).json({ error: "Room number already exists" });
     }
 
-    const newRoom = await prisma.room.create({
-      data: {
-        id: Number(id),
-        block,
-        type: prismaType,
-        capacity: Number(capacity),
-      },
+    // Book a Bed reads the `beds` table, so a room with no bed rows would show
+    // up in every list but could never be booked. Create the room and its
+    // "Bed 1".."Bed N" together, or neither.
+    const newRoom = await prisma.$transaction(async (tx) => {
+      const room = await tx.room.create({
+        data: {
+          id: roomId,
+          block: blockName,
+          type: prismaType,
+          capacity: bedCount,
+        },
+      });
+      await tx.bed.createMany({
+        data: Array.from({ length: bedCount }, (_, index) => ({
+          roomId: room.id,
+          bedNumber: index + 1,
+          status: "Available",
+          occupantId: null,
+        })),
+      });
+      return room;
     });
 
     res.status(201).json({

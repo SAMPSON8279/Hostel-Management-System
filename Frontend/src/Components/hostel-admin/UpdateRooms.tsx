@@ -57,7 +57,7 @@ export default function UpdateRoom() {
         <TableRow key={index}>
           <TableCell>{room.id}</TableCell>
           <TableCell>{room.block}</TableCell>
-          <TableCell>{Math.floor(room.id / 100 + 1)}</TableCell>
+          <TableCell>{Math.floor(room.id / 100)}</TableCell>
           <TableCell>{room.capacity}</TableCell>
           <TableCell>{room.type}</TableCell>
           <TableCell>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ManageRoleDialog from "@/Components/hostel-admin/ManageRoleDialog";
 import {
   AlertCircle,
   CheckCircle2,
@@ -221,6 +222,11 @@ export default function AdminManagement() {
   const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [maintenance, setMaintenance] = useState<MaintenanceRequest[]>([]);
   const [roles, setRoles] = useState<RoleSummary[]>([]);
+    // The staff role whose accounts are being edited in the Manage dialog.
+  const [managedRole, setManagedRole] = useState<{
+    name: string;
+    label: string;
+  } | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [busyRef, setBusyRef] = useState<string | null>(null);
@@ -558,9 +564,14 @@ export default function AdminManagement() {
                         <td className="py-2.5 pr-2 align-middle">
                           <GhostButton
                             onClick={() =>
-                              navigate(
-                                `/hostel-admin/dashboard?role=${encodeURIComponent(role.name)}`
-                              )
+                              // Students are managed from the full user list;
+                              // staff roles open the assign/remove dialog.
+                              role.name === "user"
+                                ? navigate("/hostel-admin/dashboard")
+                                : setManagedRole({
+                                    name: role.name,
+                                    label: copy.label,
+                                  })
                             }
                           >
                             Manage
@@ -582,6 +593,14 @@ export default function AdminManagement() {
             </button>
           </div>
         </section>
+
+        
+        <ManageRoleDialog
+          role={managedRole}
+          onClose={() => setManagedRole(null)}
+          onChanged={loadAll}
+        />
+        
       </div>
     </div>
   );
