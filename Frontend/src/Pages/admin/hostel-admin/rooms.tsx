@@ -1,8 +1,4 @@
-import {
-  ListFilter,
-  PlusCircle,
-  Search,
-} from "lucide-react";
+import { Search } from "lucide-react";
 
 import {
   Breadcrumb,
@@ -15,7 +11,6 @@ import {
 import { Button } from "@/Components/ui/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -37,9 +32,18 @@ import {
 import RoomsLayout from "@/Components/hostel-admin/RoomsLayout";
 import RoomsList from "@/Components/hostel-admin/RoomsList";
 import UpdateRooms from "@/Components/hostel-admin/UpdateRooms";
+import AddRoomDialog from "@/Components/hostel-admin/AddRoomDialog";
 
 export default function Rooms() {
   const [currentTab, setCurrentTab] = useState<string>("");
+  // Bumped after a room is added so the three tabs reload their data.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function handleRoomCreated(message: string) {
+    setRefreshKey((key) => key + 1);
+    setNotice(message);
+  }
 
   return (
     <div className="flex min-h-screen ml-12 w-90% flex-col bg-muted/40">
@@ -93,6 +97,21 @@ export default function Rooms() {
           </DropdownMenu>
         </header>
         <main className="grid flex-1 items-start gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
+          {notice && (
+            <div
+              role="status"
+              className="flex items-start justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-800"
+            >
+              <span>{notice}</span>
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="shrink-0 font-semibold underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
           <Tabs defaultValue="Layout">
             <div className="flex items-center">
               <TabsList>
@@ -122,33 +141,7 @@ export default function Rooms() {
                 </TabsTrigger>
               </TabsList>
               <div className="ml-auto flex items-center gap-2">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 gap-1">
-                      <ListFilter className="h-3.5 w-3.5" />
-                      <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                        Filter
-                      </span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>Filter by</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuCheckboxItem checked>
-                      Active
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem>Draft</DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem>
-                      Archived
-                    </DropdownMenuCheckboxItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button size="sm" className="h-8 gap-1">
-                  <PlusCircle className="h-3.5 w-3.5" />
-                  <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                    Add Product
-                  </span>
-                </Button>
+                <AddRoomDialog onCreated={handleRoomCreated} />
               </div>
             </div>
             <TabsContent value="Layout">
@@ -162,16 +155,16 @@ export default function Rooms() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <RoomsLayout />
+                  <RoomsLayout key={refreshKey} />
                 </CardContent>
                 <CardFooter></CardFooter>
               </Card>
             </TabsContent>
             <TabsContent value="List">
-              <RoomsList></RoomsList>
+              <RoomsList key={refreshKey}></RoomsList>
             </TabsContent>
             <TabsContent value="Update Rooms">
-              <UpdateRooms></UpdateRooms>
+              <UpdateRooms key={refreshKey}></UpdateRooms>
             </TabsContent>
           </Tabs>
         </main>
