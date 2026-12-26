@@ -9,6 +9,7 @@ import Meals from "./Pages/student/Meals";
 import CouponsList from "./Pages/admin/mess-admin/coupons";
 import Page404 from "./Pages/Page404";
 import Layout from "./Layout";
+import RequireRole from "./Components/RequireRole";
 import { Services } from "./Pages/student/Services";
 import ServiceList from "./Pages/admin/clean-admin/serviceList";
 import UserRooms from "./Pages/student/Room";
@@ -33,7 +34,7 @@ function App() {
             <Route path="signup" element={<Signup />} />
             <Route path="signin" element={<Login />} />
           </Route>
-          <Route path="/user">
+          <Route path="/user" element={<RequireRole />}>
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="rooms" element={<UserRooms />} />
             <Route path="book-bed" element={<BookBed />} />
@@ -47,13 +48,13 @@ function App() {
             <Route path="notifications" element={<Notifications />} />
             <Route path="profile" element={<Profile />} />
           </Route>
-          <Route path="/mess-admin">
+          <Route path="/mess-admin" element={<RequireRole role="ROLE_MESS-ADMIN" />}>
             <Route path="dashboard" element={<CouponsList />} />
           </Route>
-          <Route path="/clean-admin">
+          <Route path="/clean-admin" element={<RequireRole role="ROLE_CLEAN-ADMIN" />}>
             <Route path="dashboard" element={<ServiceList />} />
           </Route>
-          <Route path="/hostel-admin">
+          <Route path="/hostel-admin" element={<RequireRole role="ROLE_ADMIN" />}>
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="rooms" element={<Rooms />} />
             <Route path="management" element={<AdminManagement />} />

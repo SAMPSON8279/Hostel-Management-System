@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import H4 from "../Typography/H4";
 import {
   Card,
@@ -11,12 +10,11 @@ import {
 import BuyCoupon from "./BuyCoupon";
 import QrcodeGenerator from "./QrcodeGenerator";
 import { useEffect, useState } from "react";
-import { getUserInfo } from "@/getUserInfo";
+import { useSession } from "@/lib/useSession";
 
 export default function MealsGreetingCard() {
   const [hasCoupon, setHasCoupon] = useState(false);
-  const navigate = useNavigate();
-  const user = getUserInfo(navigate);
+  const user = useSession();
   const [cid,setCid]=useState("Hello world");
 
   useEffect(() => {
