@@ -1,16 +1,16 @@
 const controller = require("../controllers/notification.controller");
+const { authJwt } = require("../middleware");
 
 module.exports = function (app) {
-  app.post("/notification/send", controller.sendNotification);
-  app.get("/notification/get/:recipientId", controller.getNotifications);
-  // The GET forms are kept because NotificationInfo.tsx already calls them,
-  // but a GET should not write: anything that prefetches links would mark
-  // an inbox read. New callers use the POST forms.
-  app.get("/notification/markRead/:notificationId", controller.markRead);
-  app.get("/notification/delete/:notificationId", controller.deleteNotification);
-  app.post("/notification/markRead", controller.markRead);
-  app.post("/notification/delete", controller.deleteNotification);
-  app.post("/notification/markAllRead", controller.markAllRead);
-  app.post("/notification/update", controller.updateNotification);
-  app.get("/admin/notification/get", controller.showAllNotifications);
+  const authenticated = [authJwt.verifyToken];
+  const adminOnly = [authJwt.verifyToken, authJwt.isAdmin];
+
+  app.post("/notification/send", adminOnly, controller.sendNotification);
+  app.get("/notification/get", authenticated, controller.getNotifications);
+  app.get("/notification/get/:recipientId", authenticated, controller.getNotifications);
+  app.post("/notification/markRead", authenticated, controller.markRead);
+  app.post("/notification/delete", authenticated, controller.deleteNotification);
+  app.post("/notification/markAllRead", authenticated, controller.markAllRead);
+  app.post("/notification/update", authenticated, controller.updateNotification);
+  app.get("/admin/notification/get", adminOnly, controller.showAllNotifications);
 };

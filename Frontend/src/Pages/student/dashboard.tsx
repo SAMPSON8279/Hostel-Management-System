@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { authHeaders } from "@/lib/adminApi";
 
 interface Inmate {
   id: string;
@@ -131,7 +132,9 @@ export function Dashboard() {
           const [userRes, notifRes, maintenanceRes, feesRes] =
             await Promise.all([
               fetch(`${API_BASE_URL}/api/get/user/${studentId}`),
-              fetch(`${API_BASE_URL}/notification/get/${studentId}`),
+              fetch(`${API_BASE_URL}/notification/get`, {
+                headers: authHeaders(),
+              }),
               fetch(`${API_BASE_URL}/maintenance/user/${studentId}`),
               fetch(`${API_BASE_URL}/fees/user/${studentId}`),
             ]);

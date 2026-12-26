@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, MailOpen, RefreshCw, Trash2 } from "lucide-react";
+import { authHeaders } from "@/lib/adminApi";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -54,7 +55,9 @@ export default function Notifications() {
     }
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/notification/get/${studentId}`);
+      const res = await fetch(`${API_BASE_URL}/notification/get`, {
+        headers: authHeaders(),
+      });
       if (!res.ok) throw new Error("Could not load your notifications");
       const data = await res.json();
       setItems(
@@ -82,7 +85,7 @@ export default function Notifications() {
   const post = async (path: string, body: unknown) => {
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
@@ -131,9 +134,7 @@ export default function Notifications() {
     setBulkBusy(true);
     setFeedback(null);
     try {
-      const data = await post("/notification/markAllRead", {
-        recipientId: studentId,
-      });
+      const data = await post("/notification/markAllRead", {});
       setItems((current) => current.map((n) => ({ ...n, isRead: true })));
       setFeedback({ type: "success", message: data.message });
     } catch (error) {

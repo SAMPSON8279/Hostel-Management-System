@@ -14,9 +14,9 @@ import { Textarea } from "../ui/textarea";
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
 import type { ChangeEvent } from "react";
+import { API_BASE_URL, authHeaders } from "@/lib/adminApi";
 
 export function SendNotification() {
-  const userId = "NNM22CS001";
   const [formData, setFormData] = useState({
     recipientId: "",
     title: "",
@@ -37,14 +37,18 @@ export function SendNotification() {
       });
       return;
     }
-    fetch(`http://localhost:8080/notification/send`, {
+    fetch(`${API_BASE_URL}/notification/send`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ senderId: userId, ...formData }),
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(formData),
     })
-      .then((response) => response.json())
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data?.error || data?.message || "Could not send notification");
+        }
+        return data;
+      })
       .then((data) => {
         if (data.message === "Notification sent successfully") {
           toast.success("Notification sent successfully", {
@@ -63,13 +67,7 @@ export function SendNotification() {
         }
       })
       .catch((error: unknown) => {
-        console.error(error);
-        toast.warning("An error occured", {
-          action: {
-            label: "Close",
-            onClick: () => console.log("Done"),
-          },
-        });
+        toast.warning(error instanceof Error ? error.message : "Could not send notification");
       });
   }
   return (
