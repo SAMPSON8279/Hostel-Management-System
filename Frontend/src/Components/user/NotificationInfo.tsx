@@ -24,6 +24,24 @@ import P from "../Typography/P";
 import { formatDate } from "date-fns";
 import { useState } from "react";
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+
+function authHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  try {
+    const raw = localStorage.getItem("user");
+    const token = raw ? JSON.parse(raw)?.accessToken : null;
+    if (typeof token === "string" && token) {
+      headers["x-access-token"] = token;
+    }
+  } catch {
+    // Ignore malformed storage entries.
+  }
+  return headers;
+}
+
 interface NotificationInfoProps {
   id: number;
   title: string;
@@ -37,29 +55,39 @@ export default function NotificationInfo(props: NotificationInfoProps) {
   const [isRead, setIsRead] = useState<boolean>(props.isRead);
   const [isDeleted, setIsDeleted] = useState<boolean>(false);
   function markNotification(id: number) {
-    fetch(`http://localhost:8080/notification/markRead/${id}`)
-      .then((response) => response.json())
-      .then((data) => {
-        console.log(data);
+    fetch(`${API_BASE_URL}/notification/markRead`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ id }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to mark notification as read");
+        }
         setIsRead(true);
       })
-      .catch((err) => console.log(err));
+      .catch((err) => console.error(err));
   }
   function deleteNotification(id: number) {
-    fetch(`http://localhost:8080/notification/delete/${id}`)
-      .then((response) => response.json())
-      .then((data) => {
-        console.log(data);
+    fetch(`${API_BASE_URL}/notification/delete`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ id }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to delete notification");
+        }
         setIsDeleted(true);
       })
-      .catch((err) => console.log(err));
+      .catch((err) => console.error(err));
   }
-  if(isDeleted) return null;
+  if (isDeleted) return null;
   return (
     <Card className="overflow-hidden mt-60" x-chunk="dashboard-05-chunk-4">
       <CardHeader className="flex flex-row items-start bg-muted/50">
-        <div className="grid gap-0.5">
-          <CardTitle className="group flex items-center gap-2 text-lg">
+        <div className="grid min-w-0 gap-0.5">
+          <CardTitle className="group flex items-center gap-2 break-words text-lg">
             {props.title}
             <Button
               size="icon"
@@ -101,17 +129,19 @@ export default function NotificationInfo(props: NotificationInfoProps) {
               <DropdownMenuItem>Edit</DropdownMenuItem>
               <DropdownMenuItem>Export</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={()=>{deleteNotification(props.id)}}>Trash</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => { deleteNotification(props.id); }}>
+                Trash
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </CardHeader>
       <CardContent className="p-6 text-sm">
-        <div className="grid gap-3">
+        <div className="grid min-w-0 gap-3">
           <div className="font-semibold">From: {props.senderName}</div>
           <Separator className="my-2" />
           Notification Content
-          <P>{props.content}</P>
+          <P className="whitespace-pre-line break-words">{props.content}</P>
         </div>
         <Separator className="my-4" />
         Thank You
