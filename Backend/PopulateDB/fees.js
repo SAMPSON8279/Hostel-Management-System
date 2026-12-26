@@ -1,7 +1,8 @@
 const prisma = require("../app/prisma");
 const { toDateOnly } = require("../app/Helper/dates");
+const { defaultAcademicYear } = require("../app/Helper/academicYear");
 
-const ACADEMIC_YEAR = process.env.ACADEMIC_YEAR || "2026/27";
+const ACADEMIC_YEAR = defaultAcademicYear();
 
 /**
  * Fee accounts for the Fee Payments screen.
