@@ -14,9 +14,9 @@ import { Textarea } from "../ui/textarea";
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
 import type { ChangeEvent } from "react";
+import { apiFetch, getCurrentUserId } from "@/lib/adminApi";
 
 export function SendNotification() {
-  const userId = "NNM22CS001";
   const [formData, setFormData] = useState({
     recipientId: "",
     title: "",
@@ -28,48 +28,63 @@ export function SendNotification() {
     setFormData({ ...formData, [e.target.id]: e.target.value });
   }
   function sendNotification() {
+    const senderId = getCurrentUserId();
+    if (!senderId) {
+      toast.warning("Sign in before sending a notification");
+      return;
+    }
     if (!formData.recipientId || !formData.title || !formData.message) {
       toast.warning("Please fill all the fields", {
         action: {
           label: "Close",
-          onClick: () => console.log("Done"),
+          onClick: () => {},
         },
       });
       return;
     }
-    fetch(`http://localhost:8080/notification/send`, {
+    apiFetch("/notification/send", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ senderId: userId, ...formData }),
+      body: JSON.stringify({ senderId, ...formData }),
     })
-      .then((response) => response.json())
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.error || data.message || "An error occurred");
+        }
+        return data;
+      })
       .then((data) => {
         if (data.message === "Notification sent successfully") {
+          setFormData({ recipientId: "", title: "", message: "" });
           toast.success("Notification sent successfully", {
             action: {
               label: "Close",
-              onClick: () => console.log("Done"),
+              onClick: () => {},
             },
           });
         } else {
-          toast.warning("An error occured", {
+          toast.warning(data.error || data.message || "An error occurred", {
             action: {
               label: "Close",
-              onClick: () => console.log("Done"),
+              onClick: () => {},
             },
           });
         }
       })
       .catch((error: unknown) => {
         console.error(error);
-        toast.warning("An error occured", {
-          action: {
-            label: "Close",
-            onClick: () => console.log("Done"),
-          },
-        });
+        toast.warning(
+          error instanceof Error ? error.message : "An error occurred",
+          {
+            action: {
+              label: "Close",
+              onClick: () => {},
+            },
+          }
+        );
       });
   }
   return (

@@ -9,12 +9,35 @@
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_URL || "http://localhost:8080";
 
+type ApiRequestInit = Omit<RequestInit, "headers"> & {
+  headers?: Record<string, string>;
+};
+
+/** Fetch from the configured API with the signed-in user's token attached. */
+export function apiFetch(path: string, init: ApiRequestInit = {}): Promise<Response> {
+  return fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: authHeaders(init.headers),
+  });
+}
+
 /** The access token saved at sign-in, or "" when nobody is signed in. */
 export function getAccessToken(): string {
   try {
     const raw = localStorage.getItem("user");
     const parsed = raw ? JSON.parse(raw) : null;
     return typeof parsed?.accessToken === "string" ? parsed.accessToken : "";
+  } catch {
+    return "";
+  }
+}
+
+/** The signed-in account id, or an empty string when no account is available. */
+export function getCurrentUserId(): string {
+  try {
+    const raw = localStorage.getItem("user");
+    const parsed = raw ? JSON.parse(raw) : null;
+    return typeof parsed?.id === "string" ? parsed.id : "";
   } catch {
     return "";
   }
