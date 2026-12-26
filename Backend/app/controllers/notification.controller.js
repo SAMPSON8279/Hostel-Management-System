@@ -67,10 +67,8 @@ exports.getNotifications = async (req, res) => {
 
 exports.markRead = async (req, res) => {
   try {
-    // Served by both GET /notification/markRead/:id (kept for the existing
-    // caller) and POST /notification/markRead, which is the correct verb for
-    // something that writes.
-    const raw = req.params.notificationId ?? req.body.id;
+    // Writes use POST only so GET prefetchers cannot mutate an inbox.
+    const raw = req.body?.id ?? req.params?.notificationId;
     const id = Number(raw);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "A numeric notification id is required" });
@@ -98,7 +96,7 @@ exports.markRead = async (req, res) => {
 
 exports.deleteNotification = async (req, res) => {
   try {
-    const raw = req.params.notificationId ?? req.body.id;
+    const raw = req.body?.id ?? req.params?.notificationId;
     const id = Number(raw);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "A numeric notification id is required" });

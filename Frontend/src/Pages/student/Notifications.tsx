@@ -27,15 +27,32 @@ function formatDate(iso: string): string {
   });
 }
 
+function sortNewestFirst(list: Notification[]): Notification[] {
+  return [...list].sort((a, b) => {
+    const timeDiff =
+      new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    if (Number.isFinite(timeDiff) && timeDiff !== 0) {
+      return timeDiff;
+    }
+    return b.id - a.id;
+  });
+}
+
 export default function Notifications() {
-  const studentId = useMemo(() => {
+  const session = useMemo(() => {
     try {
       const raw = localStorage.getItem("user");
-      return raw ? String(JSON.parse(raw)?.id ?? "") : "";
+      const parsed = raw ? JSON.parse(raw) : null;
+      return {
+        studentId: parsed?.id ? String(parsed.id) : "",
+        accessToken:
+          typeof parsed?.accessToken === "string" ? parsed.accessToken : "",
+      };
     } catch {
-      return "";
+      return { studentId: "", accessToken: "" };
     }
   }, []);
+  const { studentId, accessToken } = session;
 
   const [items, setItems] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,11 +71,19 @@ export default function Notifications() {
     }
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE_URL}/notification/get/${studentId}`);
-      if (!res.ok) throw new Error("Could not load your notifications");
-      const data = await res.json();
+      const res = await fetch(`${API_BASE_URL}/notification/get/${studentId}`, {
+        headers: accessToken ? { "x-access-token": accessToken } : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.error || data?.message || "Could not load your notifications"
+        );
+      }
       setItems(
-        Array.isArray(data?.userNotifications) ? data.userNotifications : []
+        Array.isArray(data?.userNotifications)
+          ? sortNewestFirst(data.userNotifications)
+          : []
       );
     } catch (error) {
       setFeedback({
@@ -71,7 +96,7 @@ export default function Notifications() {
     } finally {
       setLoading(false);
     }
-  }, [studentId]);
+  }, [accessToken, studentId]);
 
   useEffect(() => {
     load();
@@ -80,13 +105,21 @@ export default function Notifications() {
   // POST, not the older GET form: a read should never be able to write, and
   // a link prefetcher would otherwise empty the inbox.
   const post = async (path: string, body: unknown) => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (accessToken) {
+      headers["x-access-token"] = accessToken;
+    }
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers,
       body: JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data?.error || "That did not work");
+    if (!res.ok) {
+      throw new Error(data?.error || data?.message || "That did not work");
+    }
     return data;
   };
 
@@ -150,7 +183,7 @@ export default function Notifications() {
   const shown = filter === "unread" ? items.filter((n) => !n.isRead) : items;
 
   return (
-    <div className="min-h-full bg-[#f5f7fa] px-8 py-6">
+    <div className="min-h-full bg-[#f5f7fa] px-4 py-6 sm:px-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold text-[#263238]">Notifications</h1>
@@ -245,9 +278,9 @@ export default function Notifications() {
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-px flex-1">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-[15px] font-semibold text-[#263238]">
+                      <h2 className="break-words text-[15px] font-semibold text-[#263238]">
                         {n.title}
                       </h2>
                       {!n.isRead && (
@@ -259,7 +292,7 @@ export default function Notifications() {
                     <p className="mt-0.5 text-xs text-[#5b6b77]">
                       {n.senderName || n.senderId} · {formatDate(n.createdAt)}
                     </p>
-                    <p className="mt-2 whitespace-pre-line text-sm text-[#263238]">
+                    <p className="mt-2 whitespace-pre-line break-words text-sm text-[#263238]">
                       {n.message}
                     </p>
                   </div>
