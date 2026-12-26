@@ -12,14 +12,12 @@ import {
   PopoverTrigger,
 } from "@/Components/ui/popover";
 import { Toaster, toast } from "sonner";
-import { useNavigate } from "react-router-dom";
-import { getUserInfo } from "@/getUserInfo";
+import { useSession } from "@/lib/useSession";
 
 export default function MealsCalendar({
   className,
 }: React.HTMLAttributes<HTMLDivElement>) {
-  const navigate = useNavigate();
-  const user = getUserInfo(navigate);
+  const user = useSession();
   const [cid, setCid] = React.useState("");
   const [date, setDate] = React.useState<DateRange | undefined>({
     from: new Date(2024, 3, 20),

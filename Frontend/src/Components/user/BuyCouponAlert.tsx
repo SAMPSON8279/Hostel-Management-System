@@ -10,14 +10,12 @@ import {
   AlertDialogTrigger,
 } from "@/Components/ui/alert-dialog";
 import { Button } from "@/Components/ui/button";
-import { getUserInfo } from "@/getUserInfo";
+import { useSession } from "@/lib/useSession";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Toaster, toast } from "sonner";
 
 export default function BuyCouponAlert() {
-  const navigate = useNavigate();
-  const user = getUserInfo(navigate);
+  const user = useSession();
   const [type, setType] = useState<string>("South");
   const createCoupon = async () => {
     const req = { userId: user.id, type: type };

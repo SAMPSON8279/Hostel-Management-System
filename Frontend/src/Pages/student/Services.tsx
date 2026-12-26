@@ -33,8 +33,7 @@ import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
 
 export function Services() {
-  const navigate = useNavigate();
-  const user = getUserInfo(navigate);
+  const user = useSession();
   const [progress, setProgress] = useState<number>(0);
   const [timer, setTimer] = useState({ hours: 0, minutes: 0, seconds: 0 });
   const userId = user.id;
@@ -209,8 +208,7 @@ import {
   PopoverTrigger,
 } from "@/Components/ui/popover";
 import { Toaster, toast } from "sonner";
-import { useNavigate } from "react-router-dom";
-import { getUserInfo } from "@/getUserInfo";
+import { useSession } from "@/lib/useSession";
 
 function ServiceCalendar({userId,roomId }:{userId:string,roomId:number}) {
   const [date, setDate] = React.useState<Date | undefined>(new Date())
