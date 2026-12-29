@@ -77,7 +77,7 @@ async function start() {
   }
 
   // Opt-in: seeds roles, users, rooms, beds and the menu. Idempotent.
-  if (process.env.SEED_ON_START === "true") {
+  if (process.env.SEED_ON_START === "true" && process.env.NODE_ENV !== "production") {
     try {
       await init();
       console.log("Seed data initialized");

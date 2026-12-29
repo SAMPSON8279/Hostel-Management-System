@@ -164,6 +164,10 @@ async function generateNotification() {
 }
 
 exports.init = async () => {
+  // Demo accounts share a known password, so never create them in production.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Demo data cannot be seeded in production. Use npm run seed:base");
+  }
   await generateRoles();
   await generatePricing();
   await generateUsers();
