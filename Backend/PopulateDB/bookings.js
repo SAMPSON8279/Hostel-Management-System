@@ -11,8 +11,8 @@ const { defaultAcademicYear } = require("../app/Helper/academicYear");
  * contradicts the bed/room_users invariant.
  */
 const samplePending = [
-  { userId: "NNM22CS015", roomId: 206, bedNumber: 3 },
-  { userId: "NNM22CS044", roomId: 301, bedNumber: 3 },
+  { userId: "NNM22CS015", roomId: 206, bedNumber: 1 },
+  { userId: "NNM22CS044", roomId: 302, bedNumber: 1 },
 ];
 
 const ACADEMIC_YEAR = defaultAcademicYear();

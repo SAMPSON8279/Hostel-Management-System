@@ -25,7 +25,7 @@ export default function RoomsList() {
         <TableRow key={index}>
           <TableHead>{room.id}</TableHead>
           <TableHead>{room.block}</TableHead>
-          <TableHead>{Math.floor(room.id / 100 + 1)}</TableHead>
+          <TableHead>{Math.floor(room.id / 100)}</TableHead>
           <TableHead>{room.capacity}</TableHead>
           <TableHead>{room.type}</TableHead>
           <TableHead>{room.inmates.map((inmate, index) => (

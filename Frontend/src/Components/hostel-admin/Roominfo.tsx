@@ -17,7 +17,7 @@ export default function RoomInfo({ room }: { room: Room | null }) {
           {room ? `Room number: ${room?.id}` : "Main Block"}
         </CardTitle>
         <CardDescription className="leading-7 text-white">
-          {room ? `Floor: ${Math.floor(room.id / 100 + 1)}` : ""}
+          {room ? `Floor: ${Math.floor(room.id / 100)}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="p-4 grid place-content-center m-auto">

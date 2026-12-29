@@ -23,7 +23,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:push": "prisma db push",
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "seed:base": "node prisma/seed-base.js",
+    "seed:demo": "node prisma/seed.js"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,

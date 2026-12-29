@@ -3,7 +3,7 @@ const prisma = require("../app/prisma");
 const { roomTypeToPrisma } = require("../app/Helper/enums");
 
 const { userList } = require("./users");
-const { roleList } = require("./roles");
+const { generateRoles } = require("./base");
 const { roomList } = require("./room");
 const { menuList } = require("./menu");
 const { notificationList } = require("./notifications");
@@ -22,17 +22,6 @@ const { generateFees } = require("./fees");
  * running this repeatedly is harmless and never overwrites data a developer
  * has changed by hand.
  */
-
-async function generateRoles() {
-  for (const role of roleList) {
-    await prisma.role.upsert({
-      where: { id: role.id },
-      create: { id: role.id, name: role.name },
-      update: {},
-    });
-  }
-  console.log("Roles initialized");
-}
 
 async function generateUsers() {
   const rolesByName = new Map(
@@ -97,13 +86,14 @@ async function generateRoomAssignments() {
     { roomId: 101, userId: "NNM22CS002" },
     // Room A-102 (capacity 2 -> Partially occupied)
     { roomId: 102, userId: "NNM22CS003" },
-    // Room B-204 (capacity 4 -> Partially occupied, 3 of 4 beds taken)
+    // Room B-204 (capacity 2 -> Occupied)
     { roomId: 204, userId: "NNM22CS004" },
     { roomId: 204, userId: "NNM22CS005" },
-    { roomId: 204, userId: "NNM22CS006" },
+    // Room A-104 (capacity 2 -> Partially occupied)
+    { roomId: 104, userId: "NNM22CS006" },
     // Room B-203 (capacity 1 -> Occupied)
     { roomId: 203, userId: "NNM22CS008" },
-    // Room C-301 (capacity 4 -> Partially occupied)
+    // Room C-301 (capacity 2 -> Occupied)
     { roomId: 301, userId: "NNM22CS024" },
     { roomId: 301, userId: "NNM22CS038" },
   ];
@@ -175,6 +165,10 @@ async function generateNotification() {
 }
 
 exports.init = async () => {
+  // Demo accounts share a known password, so never create them in production.
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Demo data cannot be seeded in production. Use npm run seed:base");
+  }
   await generateRoles();
   await generatePricing();
   await generateUsers();
