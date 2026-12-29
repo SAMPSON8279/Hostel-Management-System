@@ -85,6 +85,8 @@ Then edit `.env`:
 | `JWT_SECRET` | Generate your own, below. Changing it invalidates every issued token. |
 | `JWT_EXPIRES_IN` | `86400` (24 hours, in seconds). |
 | `ACADEMIC_YEAR` | The first academic year the seed creates, like `2026/2027`. After that the database decides which year is current. |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first administrator, used by `seed:base`. At least 8 characters for the password. |
+| `ADMIN_ID` | Optional 8-digit ID for that administrator. Defaults to `00000000`. |
 
 Generate a secret:
 
@@ -116,19 +118,35 @@ npx prisma migrate status
 
 ---
 
-## 6. Seed the sample data
+## 6. Seed the database
+
+Run these from `Backend`. Pick the one that matches what you are setting up.
+
+### A real installation: base data only
+
+Set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `.env`, then:
 
 ```bash
-cd Backend
-npm run seed
+npm run seed:base
+```
+
+This creates the roles, the room prices and fee settings, and the first
+administrator. The prices are **sample values**, so replace them before use. It
+is safe to run again: once an administrator exists, no account or password is
+changed. Remove `ADMIN_PASSWORD` from `.env` afterwards.
+
+### Development: demo data
+
+```bash
+npm run seed:demo
 ```
 
 This creates roles, sample room prices and fee settings, 28 students, an admin,
 16 rooms across three blocks, beds, sample bookings, maintenance requests, fee
-accounts, the mess menu and notifications. It is idempotent, so running it again
-is safe.
+accounts, the mess menu and notifications. It is idempotent, and refuses to run
+when `NODE_ENV=production`. `npm run seed` does the same thing.
 
-**Sign-in details.** Every seeded account uses the password `password123`.
+**Sign-in details.** Every demo account uses the password `password123`.
 
 | Role | Username |
 |---|---|
@@ -235,7 +253,9 @@ hook in `package.json`, so run `npm run seed` yourself afterwards.
 |---|---|
 | `npm start` | Run the API. **Use this one.** |
 | `npm run dev` | Intended for nodemon auto-reload, but `nodemon` is not a dependency of this project, so it fails on a fresh clone. Either `npm i -D nodemon` first, or use `npm start`. |
-| `npm run seed` | Seed sample data. Idempotent. |
+| `npm run seed:base` | Roles, prices and the first admin. |
+| `npm run seed:demo` | Demo data. Not in production. |
+| `npm run seed` | Same as `seed:demo`. |
 | `npm run prisma:generate` | Rebuild the Prisma client. |
 | `npm run prisma:migrate` | `migrate dev`, for schema changes. |
 | `npm run prisma:studio` | Browse the data in a GUI. |
