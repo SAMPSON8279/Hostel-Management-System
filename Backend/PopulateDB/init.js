@@ -3,7 +3,7 @@ const prisma = require("../app/prisma");
 const { roomTypeToPrisma } = require("../app/Helper/enums");
 
 const { userList } = require("./users");
-const { roleList } = require("./roles");
+const { generateRoles } = require("./base");
 const { roomList } = require("./room");
 const { menuList } = require("./menu");
 const { notificationList } = require("./notifications");
@@ -22,17 +22,6 @@ const { generateFees } = require("./fees");
  * running this repeatedly is harmless and never overwrites data a developer
  * has changed by hand.
  */
-
-async function generateRoles() {
-  for (const role of roleList) {
-    await prisma.role.upsert({
-      where: { id: role.id },
-      create: { id: role.id, name: role.name },
-      update: {},
-    });
-  }
-  console.log("Roles initialized");
-}
 
 async function generateUsers() {
   const rolesByName = new Map(
