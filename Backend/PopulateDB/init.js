@@ -86,13 +86,14 @@ async function generateRoomAssignments() {
     { roomId: 101, userId: "NNM22CS002" },
     // Room A-102 (capacity 2 -> Partially occupied)
     { roomId: 102, userId: "NNM22CS003" },
-    // Room B-204 (capacity 4 -> Partially occupied, 3 of 4 beds taken)
+    // Room B-204 (capacity 2 -> Occupied)
     { roomId: 204, userId: "NNM22CS004" },
     { roomId: 204, userId: "NNM22CS005" },
-    { roomId: 204, userId: "NNM22CS006" },
+    // Room A-104 (capacity 2 -> Partially occupied)
+    { roomId: 104, userId: "NNM22CS006" },
     // Room B-203 (capacity 1 -> Occupied)
     { roomId: 203, userId: "NNM22CS008" },
-    // Room C-301 (capacity 4 -> Partially occupied)
+    // Room C-301 (capacity 2 -> Occupied)
     { roomId: 301, userId: "NNM22CS024" },
     { roomId: 301, userId: "NNM22CS038" },
   ];
