@@ -1,8 +1,14 @@
 const prisma = require("../prisma");
 const { nextBookingReference } = require("../Helper/bookingReference");
+const {
+  normaliseAcademicYear,
+  currentAcademicYear,
+} = require("../Helper/academicYear");
+const {
+  createFeeAccount,
+  removeUnpaidFeeAccount,
+} = require("../Helper/feeAccounts");
 const { BOOKING_STATUSES } = require("../constants");
-
-const DEFAULT_ACADEMIC_YEAR = process.env.ACADEMIC_YEAR || "2026/27";
 
 const STUDENT_SELECT = { id: true, username: true, email: true };
 
@@ -30,6 +36,11 @@ function formatBooking(booking) {
       ? { id: user.id, username: user.username, email: user.email }
       : null,
   };
+}
+
+/** The key for a booking's price and fee account. */
+function billingYear(booking) {
+  return normaliseAcademicYear(booking.academicYear) || booking.academicYear;
 }
 
 /** Re-reads a booking with its relations, for the response body. */
@@ -84,7 +95,6 @@ exports.createBooking = async (req, res) => {
       roomId,
       bedId,
       bedNumber,
-      academicYear = DEFAULT_ACADEMIC_YEAR,
       semester = null,
     } = req.body;
 
@@ -95,6 +105,17 @@ exports.createBooking = async (req, res) => {
       return res.status(400).json({
         error: "Provide either bedId, or both roomId and bedNumber",
       });
+    }
+
+    // Approval looks the price up by this year, so a misspelt one would
+    // leave a request nobody can approve.
+    const academicYear = req.body.academicYear
+      ? normaliseAcademicYear(req.body.academicYear)
+      : await currentAcademicYear(prisma);
+    if (!academicYear) {
+      return res
+        .status(400)
+        .json({ error: "academicYear must look like 2026/2027" });
     }
 
     const user = await prisma.user.findUnique({
@@ -240,7 +261,7 @@ exports.cancelBooking = async (req, res) => {
         .json({ error: "Only pending bookings can be cancelled" });
     }
 
-    await prisma.$transaction(async (tx) => {
+    const feeAccountKept = await prisma.$transaction(async (tx) => {
       await tx.bed.updateMany({
         where: { id: booking.bedId, status: "Reserved" },
         data: { status: "Available" },
@@ -249,9 +270,17 @@ exports.cancelBooking = async (req, res) => {
         where: { id: booking.id },
         data: { status: "Cancelled" },
       });
+      return removeUnpaidFeeAccount(tx, {
+        userId: booking.userId,
+        academicYear: billingYear(booking),
+      });
     });
 
-    res.json({ message: "Booking cancelled", reference: booking.reference });
+    res.json({
+      message: "Booking cancelled",
+      reference: booking.reference,
+      feeAccountKept,
+    });
   } catch (error) {
     console.error("Error cancelling booking:", error);
     res.status(500).json({ error: "Failed to cancel booking" });
@@ -295,6 +324,9 @@ exports.getAllBookings = async (req, res) => {
  * Writes bed AND room_users: room.controller.js derives occupancy from
  * room_users, so skipping it would leave the Rooms screen disagreeing with
  * the beds table.
+ *
+ * Also bills the student, in the same transaction: with no price set for the
+ * room, the whole approval is undone and answers 409.
  */
 exports.approveBooking = async (req, res) => {
   try {
@@ -339,6 +371,19 @@ exports.approveBooking = async (req, res) => {
     }
 
     await prisma.$transaction(async (tx) => {
+      // Re-check inside the transaction. updateMany with the status in the
+      // filter makes this a compare-and-set, so two approvals sent at once
+      // cannot both assign the bed and bill the student.
+      const claimed = await tx.booking.updateMany({
+        where: { id: booking.id, status: "Pending" },
+        data: { status: "Approved", decidedAt: new Date(), decidedBy },
+      });
+      if (claimed.count === 0) {
+        const err = new Error("Booking has already been decided");
+        err.statusCode = 409;
+        throw err;
+      }
+
       const bed = await tx.bed.findUnique({ where: { id: booking.bedId } });
       if (!bed) {
         const err = new Error("Bed not found");
@@ -363,11 +408,14 @@ exports.approveBooking = async (req, res) => {
         create: { userId: booking.userId, roomId: booking.roomId },
         update: {},
       });
-      await tx.booking.update({
-        where: { id: booking.id },
-        data: { status: "Approved", decidedAt: new Date(), decidedBy },
+      await createFeeAccount(tx, {
+        userId: booking.userId,
+        academicYear: billingYear(booking),
+        roomType: room.type,
       });
-    });
+      // Around a dozen queries: at a hosted database's latency that comes
+      // close to Prisma's default limit of 5 seconds.
+    }, { timeout: 15000 });
 
     res.json({
       message: "Booking approved",
@@ -438,7 +486,7 @@ exports.releaseBed = async (req, res) => {
         .json({ error: "Only approved bookings hold a bed to release" });
     }
 
-    await prisma.$transaction(async (tx) => {
+    const feeAccountKept = await prisma.$transaction(async (tx) => {
       await tx.bed.updateMany({
         where: { id: booking.bedId },
         data: { status: "Available", occupantId: null },
@@ -450,9 +498,21 @@ exports.releaseBed = async (req, res) => {
         where: { id: booking.id },
         data: { status: "Cancelled", decidedAt: new Date(), decidedBy },
       });
+      return removeUnpaidFeeAccount(tx, {
+        userId: booking.userId,
+        academicYear: billingYear(booking),
+      });
     });
 
-    res.json({ message: "Bed released", reference: booking.reference });
+    // Kept means the student has already paid something, so somebody has to
+    // decide on a refund.
+    res.json({
+      message: feeAccountKept
+        ? "Bed released. The student has already paid, so the fee account was kept for a refund decision."
+        : "Bed released",
+      reference: booking.reference,
+      feeAccountKept,
+    });
   } catch (error) {
     console.error("Error releasing bed:", error);
     res.status(500).json({ error: "Failed to release bed" });
