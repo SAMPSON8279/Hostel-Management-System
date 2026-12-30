@@ -2,13 +2,22 @@ const prisma = require("../prisma");
 
 exports.sendNotification = async (req, res) => {
   try {
-    const { title, message, senderId, recipientId } = req.body;
+    const { title, message, recipientId } = req.body || {};
+    if (
+      typeof title !== "string" ||
+      !title.trim() ||
+      typeof message !== "string" ||
+      !message.trim() ||
+      !recipientId
+    ) {
+      return res.status(400).json({ error: "title, message, and recipientId are required" });
+    }
 
     const newNotification = await prisma.notification.create({
       data: {
-        title,
-        message,
-        senderId: String(senderId),
+        title: title.trim(),
+        message: message.trim(),
+        senderId: req.userId,
         recipientId: String(recipientId),
       },
     });
@@ -30,10 +39,12 @@ exports.sendNotification = async (req, res) => {
 
 exports.getNotifications = async (req, res) => {
   try {
-    const { recipientId } = req.params;
+    if (req.params.recipientId && req.params.recipientId !== req.userId) {
+      return res.status(403).json({ error: "You may only view your own notifications" });
+    }
 
     const rows = await prisma.notification.findMany({
-      where: { recipientId: String(recipientId) },
+      where: { recipientId: req.userId },
       orderBy: { createdAt: "desc" },
       include: {
         sender: { select: { id: true, username: true, email: true } },
@@ -49,8 +60,6 @@ exports.getNotifications = async (req, res) => {
       senderEmail: sender ? sender.email : null,
     }));
 
-    // 200, not 201: this creates nothing. The one existing caller checks
-    // res.ok, which covers both.
     res.status(200).json({
       message: "User notifications retrieved successfully",
       userNotifications,
@@ -67,17 +76,15 @@ exports.getNotifications = async (req, res) => {
 
 exports.markRead = async (req, res) => {
   try {
-    // Served by both GET /notification/markRead/:id (kept for the existing
-    // caller) and POST /notification/markRead, which is the correct verb for
-    // something that writes.
-    const raw = req.params.notificationId ?? req.body.id;
+    // Notification actions are POST-only and always scoped to the caller.
+    const raw = req.params.notificationId ?? (req.body && req.body.id);
     const id = Number(raw);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "A numeric notification id is required" });
     }
 
     const { count } = await prisma.notification.updateMany({
-      where: { id },
+      where: { id, recipientId: req.userId },
       data: { isRead: true },
     });
     // updateMany reports 0 rather than throwing, so a bad id used to look
@@ -98,13 +105,15 @@ exports.markRead = async (req, res) => {
 
 exports.deleteNotification = async (req, res) => {
   try {
-    const raw = req.params.notificationId ?? req.body.id;
+    const raw = req.params.notificationId ?? (req.body && req.body.id);
     const id = Number(raw);
     if (!Number.isInteger(id)) {
       return res.status(400).json({ error: "A numeric notification id is required" });
     }
 
-    const { count } = await prisma.notification.deleteMany({ where: { id } });
+    const { count } = await prisma.notification.deleteMany({
+      where: { id, recipientId: req.userId },
+    });
     if (count === 0) {
       return res.status(404).json({ error: "Notification not found" });
     }
@@ -118,19 +127,40 @@ exports.deleteNotification = async (req, res) => {
 
 exports.updateNotification = async (req, res) => {
   try {
-    const { notificationId, title, message } = req.body;
+    const { notificationId, title, message } = req.body || {};
+    const id = Number(notificationId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "A numeric notification id is required" });
+    }
 
     const data = {};
-    if (title !== undefined) data.title = title;
-    if (message !== undefined) data.message = message;
+    if (title !== undefined) {
+      if (typeof title !== "string" || !title.trim()) {
+        return res.status(400).json({ error: "title must not be empty" });
+      }
+      data.title = title.trim();
+    }
+    if (message !== undefined) {
+      if (typeof message !== "string" || !message.trim()) {
+        return res.status(400).json({ error: "message must not be empty" });
+      }
+      data.message = message.trim();
+    }
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: "At least one field is required" });
+    }
 
     const newNotification = await prisma.notification.updateMany({
-      where: { id: Number(notificationId) },
+      where: { id, recipientId: req.userId },
       data,
     });
 
+    if (newNotification.count === 0) {
+      return res.status(404).json({ error: "Notification not found" });
+    }
+
     res
-      .status(201)
+      .status(200)
       .json({ message: "Notification updated successfully", newNotification });
   } catch (error) {
     console.error("Error updating notification:", error);
@@ -144,7 +174,7 @@ exports.showAllNotifications = async (req, res) => {
       orderBy: { createdAt: "desc" },
     });
 
-    res.status(201).json({
+    res.status(200).json({
       message: "All notifications retrieved successfully",
       notifications,
     });
@@ -162,13 +192,8 @@ exports.showAllNotifications = async (req, res) => {
  */
 exports.markAllRead = async (req, res) => {
   try {
-    const { recipientId } = req.body;
-    if (!recipientId) {
-      return res.status(400).json({ error: "recipientId is required" });
-    }
-
     const { count } = await prisma.notification.updateMany({
-      where: { recipientId: String(recipientId), isRead: false },
+      where: { recipientId: req.userId, isRead: false },
       data: { isRead: true },
     });
 

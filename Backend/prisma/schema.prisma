@@ -473,3 +473,39 @@ model FeeInstalment {
   @@index([dueDate])
   @@map("fee_instalments")
 }
+
+/// What a bed in one type of room costs for one academic year. Approving a
+/// booking copies this into the student's FeeAccount.totalFee, so changing a
+/// price later never alters a fee that has already been billed.
+model RoomPrice {
+  id           Int      @id @default(autoincrement())
+  /// Always the long spelling, "2026/2027". See app/Helper/academicYear.js.
+  academicYear String   @db.VarChar(16)
+  roomType     RoomType
+  amount       Decimal  @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([academicYear, roomType])
+  @@map("room_prices")
+}
+
+/// How one academic year's hostel fee is split into instalments, and whether
+/// that year is the current one. At most one row may have isCurrent = true;
+/// Prisma cannot declare that, so the settings endpoint enforces it.
+model FeeSetting {
+  id                     Int      @id @default(autoincrement())
+  /// Always the long spelling, "2026/2027". See app/Helper/academicYear.js.
+  academicYear           String   @unique @db.VarChar(16)
+  /// 1 to 4, checked by the API.
+  instalmentCount        Int
+  firstDueDate           DateTime @db.Date
+  daysBetweenInstalments Int      @default(30)
+  isCurrent              Boolean  @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("fee_settings")
+}

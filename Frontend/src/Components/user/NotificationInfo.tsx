@@ -23,6 +23,7 @@ import { Separator } from "../ui/separator";
 import P from "../Typography/P";
 import { formatDate } from "date-fns";
 import { useState } from "react";
+import { API_BASE_URL, authHeaders } from "@/lib/adminApi";
 
 interface NotificationInfoProps {
   id: number;
@@ -36,23 +37,34 @@ interface NotificationInfoProps {
 export default function NotificationInfo(props: NotificationInfoProps) {
   const [isRead, setIsRead] = useState<boolean>(props.isRead);
   const [isDeleted, setIsDeleted] = useState<boolean>(false);
+  const [error, setError] = useState("");
   function markNotification(id: number) {
-    fetch(`http://localhost:8080/notification/markRead/${id}`)
-      .then((response) => response.json())
-      .then((data) => {
-        console.log(data);
+    fetch(`${API_BASE_URL}/notification/markRead`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ id }),
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not mark notification as read");
         setIsRead(true);
       })
-      .catch((err) => console.log(err));
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "Could not update notification")
+      );
   }
   function deleteNotification(id: number) {
-    fetch(`http://localhost:8080/notification/delete/${id}`)
-      .then((response) => response.json())
-      .then((data) => {
-        console.log(data);
+    fetch(`${API_BASE_URL}/notification/delete`, {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ id }),
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error("Could not delete notification");
         setIsDeleted(true);
       })
-      .catch((err) => console.log(err));
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : "Could not delete notification")
+      );
   }
   if(isDeleted) return null;
   return (
@@ -108,6 +120,7 @@ export default function NotificationInfo(props: NotificationInfoProps) {
       </CardHeader>
       <CardContent className="p-6 text-sm">
         <div className="grid gap-3">
+          {error && <p role="alert" className="text-red-700">{error}</p>}
           <div className="font-semibold">From: {props.senderName}</div>
           <Separator className="my-2" />
           Notification Content
