@@ -14,7 +14,7 @@ import { Textarea } from "../ui/textarea";
 import { useState } from "react";
 import { Toaster, toast } from "sonner";
 import type { ChangeEvent } from "react";
-import { API_BASE_URL, authHeaders } from "@/lib/adminApi";
+import { apiFetch, getCurrentUserId } from "@/lib/adminApi";
 
 export function SendNotification() {
   const [formData, setFormData] = useState({
@@ -28,19 +28,26 @@ export function SendNotification() {
     setFormData({ ...formData, [e.target.id]: e.target.value });
   }
   function sendNotification() {
+    const senderId = getCurrentUserId();
+    if (!senderId) {
+      toast.warning("Sign in before sending a notification");
+      return;
+    }
     if (!formData.recipientId || !formData.title || !formData.message) {
       toast.warning("Please fill all the fields", {
         action: {
           label: "Close",
-          onClick: () => console.log("Done"),
+          onClick: () => {},
         },
       });
       return;
     }
-    fetch(`${API_BASE_URL}/notification/send`, {
+    apiFetch("/notification/send", {
       method: "POST",
-      headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(formData),
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ senderId, ...formData }),
     })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
@@ -51,23 +58,33 @@ export function SendNotification() {
       })
       .then((data) => {
         if (data.message === "Notification sent successfully") {
+          setFormData({ recipientId: "", title: "", message: "" });
           toast.success("Notification sent successfully", {
             action: {
               label: "Close",
-              onClick: () => console.log("Done"),
+              onClick: () => {},
             },
           });
         } else {
-          toast.warning("An error occured", {
+          toast.warning(data.error || data.message || "An error occurred", {
             action: {
               label: "Close",
-              onClick: () => console.log("Done"),
+              onClick: () => {},
             },
           });
         }
       })
       .catch((error: unknown) => {
-        toast.warning(error instanceof Error ? error.message : "Could not send notification");
+        console.error(error);
+        toast.warning(
+          error instanceof Error ? error.message : "An error occurred",
+          {
+            action: {
+              label: "Close",
+              onClick: () => {},
+            },
+          }
+        );
       });
   }
   return (
