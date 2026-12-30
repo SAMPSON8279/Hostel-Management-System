@@ -20,6 +20,7 @@ import FeePayments from "./Pages/student/FeePayments";
 import MyBookings from "./Pages/student/MyBookings";
 import Notifications from "./Pages/student/Notifications";
 import Profile from "./Pages/student/Profile";
+import Broadcast from "./Pages/admin/hostel-admin/Broadcast";
 
 function App() {
   return (
@@ -57,6 +58,7 @@ function App() {
             <Route path="dashboard" element={<UserDashboard />} />
             <Route path="rooms" element={<Rooms />} />
             <Route path="management" element={<AdminManagement />} />
+            <Route path="broadcast" element={<Broadcast />} />
           </Route>
         </Routes>
       </Layout>

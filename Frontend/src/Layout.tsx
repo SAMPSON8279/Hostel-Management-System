@@ -16,6 +16,7 @@ import {
   Building2,
   ShieldCheck,
   Sparkles,
+  Megaphone,
 } from "lucide-react";
 import Footer from "./Components/Footer";
 import Header from "./Components/Header";
@@ -48,6 +49,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     to: "/hostel-admin/management",
     icon: ShieldCheck,
   },
+  { label: "Broadcast", to: "/hostel-admin/broadcast", icon: Megaphone },
   { label: "Mess Coupons", to: "/mess-admin/dashboard", icon: CreditCard },
   { label: "Cleaning Requests", to: "/clean-admin/dashboard", icon: Wrench },
 ];
