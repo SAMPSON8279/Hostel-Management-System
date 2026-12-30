@@ -84,7 +84,7 @@ Then edit `.env`:
 | `SEED_ON_START` | Leave `false`. Seed explicitly instead (step 6). |
 | `JWT_SECRET` | Generate your own, below. Changing it invalidates every issued token. |
 | `JWT_EXPIRES_IN` | `86400` (24 hours, in seconds). |
-| `ACADEMIC_YEAR` | Stamped onto new bed bookings. |
+| `ACADEMIC_YEAR` | The first academic year the seed creates, like `2026/2027`. After that the database decides which year is current. |
 
 Generate a secret:
 
@@ -123,9 +123,10 @@ cd Backend
 npm run seed
 ```
 
-This creates roles, 28 students, an admin, 16 rooms across three blocks, beds,
-sample bookings, maintenance requests, fee accounts, the mess menu and
-notifications. It is idempotent, so running it again is safe.
+This creates roles, sample room prices and fee settings, 28 students, an admin,
+16 rooms across three blocks, beds, sample bookings, maintenance requests, fee
+accounts, the mess menu and notifications. It is idempotent, so running it again
+is safe.
 
 **Sign-in details.** Every seeded account uses the password `password123`.
 

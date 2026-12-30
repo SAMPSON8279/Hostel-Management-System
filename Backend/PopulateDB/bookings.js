@@ -1,5 +1,6 @@
 const prisma = require("../app/prisma");
 const { nextBookingReference } = require("../app/Helper/bookingReference");
+const { defaultAcademicYear } = require("../app/Helper/academicYear");
 
 /**
  * Sample bed bookings so the Admin Management screen has requests to approve.
@@ -14,7 +15,7 @@ const samplePending = [
   { userId: "NNM22CS044", roomId: 301, bedNumber: 3 },
 ];
 
-const ACADEMIC_YEAR = process.env.ACADEMIC_YEAR || "2026/27";
+const ACADEMIC_YEAR = defaultAcademicYear();
 
 async function generateBookings() {
   for (const item of samplePending) {

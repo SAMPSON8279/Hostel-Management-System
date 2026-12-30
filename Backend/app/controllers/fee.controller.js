@@ -2,12 +2,20 @@ const prisma = require("../prisma");
 const { fromDateOnly, todayDateOnly } = require("../Helper/dates");
 const { instalmentStatus, toAmount, summarise } = require("../Helper/fees");
 const { nextAfter } = require("../Helper/bookingReference");
-
-const DEFAULT_ACADEMIC_YEAR = process.env.ACADEMIC_YEAR || "2026/27";
+const {
+  normaliseAcademicYear,
+  currentAcademicYear,
+} = require("../Helper/academicYear");
 
 const ACCOUNT_RELATIONS = {
   instalments: { orderBy: { sequence: "asc" } },
 };
+
+/** The year the caller asked for, or the current one. null when malformed. */
+async function resolveAcademicYear(requested) {
+  if (!requested) return currentAcademicYear(prisma);
+  return normaliseAcademicYear(requested);
+}
 
 /**
  * Shapes one account for the Fee Payments screen: the three KPI tiles, the
@@ -45,7 +53,10 @@ function formatAccount(account) {
 exports.getFeesForUser = async (req, res) => {
   try {
     const { userId } = req.params;
-    const academicYear = req.query.academicYear || DEFAULT_ACADEMIC_YEAR;
+    const academicYear = await resolveAcademicYear(req.query.academicYear);
+    if (!academicYear) {
+      return res.status(400).json({ error: "academicYear must look like 2026/2027" });
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: String(userId) },
@@ -108,10 +119,15 @@ async function nextReceipt(client) {
  */
 exports.payNextInstalment = async (req, res) => {
   try {
-    const { userId, academicYear = DEFAULT_ACADEMIC_YEAR, sequence = null } = req.body;
+    const { userId, sequence = null } = req.body;
 
     if (!userId) {
       return res.status(400).json({ error: "userId is required" });
+    }
+
+    const academicYear = await resolveAcademicYear(req.body.academicYear);
+    if (!academicYear) {
+      return res.status(400).json({ error: "academicYear must look like 2026/2027" });
     }
 
     const account = await prisma.feeAccount.findUnique({

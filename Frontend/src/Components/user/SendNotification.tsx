@@ -52,7 +52,7 @@ export function SendNotification() {
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-          throw new Error(data.error || data.message || "An error occurred");
+          throw new Error(data?.error || data?.message || "Could not send notification");
         }
         return data;
       })

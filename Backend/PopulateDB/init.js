@@ -7,6 +7,7 @@ const { roleList } = require("./roles");
 const { roomList } = require("./room");
 const { menuList } = require("./menu");
 const { notificationList } = require("./notifications");
+const { generatePricing } = require("./pricing");
 const { generateBeds } = require("./beds");
 const { generateBookings } = require("./bookings");
 const {
@@ -175,6 +176,7 @@ async function generateNotification() {
 
 exports.init = async () => {
   await generateRoles();
+  await generatePricing();
   await generateUsers();
   await generateRooms();
   await generateRoomAssignments();
