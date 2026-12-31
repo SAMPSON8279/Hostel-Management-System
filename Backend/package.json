@@ -24,6 +24,7 @@
     "prisma:studio": "prisma studio",
     "db:push": "prisma db push",
     "seed": "node prisma/seed.js",
+    "test": "prisma generate && node --test",
     "seed:base": "node prisma/seed-base.js",
     "seed:demo": "node prisma/seed.js"
   },

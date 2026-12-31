@@ -1,5 +1,6 @@
 const { authJwt } = require("../middleware");
 const controller = require("../controllers/fee.controller");
+const pricing = require("../controllers/pricing.controller");
 
 module.exports = function (app) {
   // Student: Fee Payments screen. Read-only, so it stays open like the rest
@@ -18,4 +19,19 @@ module.exports = function (app) {
     [authJwt.verifyToken, authJwt.isAdmin],
     controller.payNextInstalment
   );
+
+  // What a bed costs and how the fee is split. Any signed-in user may read
+  // it, because students see the price while booking.
+  app.get(
+    "/fees/settings/current",
+    [authJwt.verifyToken],
+    pricing.getCurrentSetting
+  );
+  app.get("/fees/prices", [authJwt.verifyToken], pricing.getPrices);
+
+  // Admin: Fees & Pricing screen
+  const adminOnly = [authJwt.verifyToken, authJwt.isAdmin];
+  app.get("/admin/fees/settings", adminOnly, pricing.getAllSettings);
+  app.put("/admin/fees/prices", adminOnly, pricing.savePrices);
+  app.put("/admin/fees/settings", adminOnly, pricing.saveSetting);
 };

@@ -45,6 +45,7 @@ require("./app/routes/menu.routes")(app);
 require("./app/routes/coupon.routes")(app);
 require("./app/routes/attendance.routes")(app);
 require("./app/routes/notification.routes")(app);
+require("./app/routes/broadcast.routes")(app);
 require("./app/routes/roomservice.routes")(app);
 require("./app/routes/booking.routes")(app);
 require("./app/routes/maintenance.routes")(app);
