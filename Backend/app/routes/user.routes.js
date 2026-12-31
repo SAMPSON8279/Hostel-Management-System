@@ -30,6 +30,10 @@ module.exports = function (app) {
     [authJwt.verifyToken, authJwt.isCleanAdmin],
     controller.cleanAdminBoard
   );
-  app.get("/api/admin/allUsers", controller.getUsers);
+  app.get(
+  "/api/admin/allUsers",
+  [authJwt.verifyToken, authJwt.isAdmin],
+  controller.getUsers
+);
   app.get("/api/get/user/:id",controller.getUser)
 };
